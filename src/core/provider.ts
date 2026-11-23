@@ -54,6 +54,11 @@ export interface Provider {
    * database lives on the phone, is filled by importing files, and everything is saved straight away.
    */
   kind: "remote" | "local";
+  /**
+   * Which service family it is: `aurora` (the Aurora platform's sync and form API), `kilter` (the Kilter service that replaced it:
+   * email sign-in, REST and a sync stream; see docs/KILTER_PROVIDER.md) or `local` (no service).
+   */
+  backend: "aurora" | "kilter" | "local";
   /** Full name for sentences: "Tension Board". */
   name: string;
   host: string;
@@ -63,6 +68,8 @@ export interface Provider {
     climb: (uuid: string) => string;
     circuit: (uuid: string) => string;
     forgotPassword: string;
+    /** Where an account is made when the app cannot do it itself (Kilter's sign-up is part of its own app). */
+    createAccount?: string;
     terms: string;
     privacy: string;
     workoutImage: (template: string) => string;

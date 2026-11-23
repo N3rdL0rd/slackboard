@@ -1,10 +1,12 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { BackHandler, Pressable } from "react-native";
+import { BackHandler, Linking, Pressable } from "react-native";
 import { TextInput, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { signIn } from "../core/api";
+import { kilterSignIn } from "../core/kilterApi";
+import { KILTER_LOCAL_USER } from "../core/kilterMap";
 import { completeSignIn } from "../state/auth";
 import { startLocalAccount } from "../state/moonboard";
 import { useStore } from "../state/store";
@@ -47,6 +49,14 @@ export default function Welcome() {
   const submit = async () => {
     if (!provider) return;
     setBusy(true); setError("");
+    if (provider.backend === "kilter") {
+      // Kilter signs in with the account's email address. Only the refresh token is kept; the password is not.
+      const k = await kilterSignIn(username.trim(), password);
+      setBusy(false);
+      if (k.ok) { await completeSignIn(provider.id, k.username, k.tokens.refresh, KILTER_LOCAL_USER); router.replace("/"); }
+      else setError(k.reason === "invalid" ? "That email and password didn't match." : MESSAGES[k.reason]);
+      return;
+    }
     const res = await signIn(username.trim(), password, undefined, provider.host);
     setBusy(false);
     if (res.ok) { await completeSignIn(provider.id, username.trim(), res.token, res.userId); router.replace("/"); }
@@ -94,14 +104,23 @@ export default function Welcome() {
       ) : (
         <View style={{ gap: 12, marginTop: 28 }}>
           <Text style={{ fontSize: 32, lineHeight: 40, color: c.text, fontFamily: "BarlowCondensed_700Bold" }}>{provider.name}</Text>
-          <TextInput value={username} onChangeText={setUsername} placeholder="Username" placeholderTextColor={c.placeholder} autoCapitalize="none" autoCorrect={false}
-            accessibilityLabel="Username" style={input} />
+          <TextInput value={username} onChangeText={setUsername} placeholder={provider.backend === "kilter" ? "Email" : "Username"} placeholderTextColor={c.placeholder} autoCapitalize="none" autoCorrect={false}
+            keyboardType={provider.backend === "kilter" ? "email-address" : "default"} accessibilityLabel={provider.backend === "kilter" ? "Email" : "Username"} style={input} />
           <TextInput value={password} onChangeText={setPassword} placeholder="Password" placeholderTextColor={c.placeholder} secureTextEntry
             accessibilityLabel="Password" style={input} onSubmitEditing={submit} />
           {error ? <Text v="secondary" style={{ color: c.danger }} aria-live="polite">{error}</Text> : null}
           <Button label={busy ? "Signing in" : "Login"} disabled={busy || !username || !password} onPress={submit} />
-          <LinkButton label="Forgot password?" icon="chevR" onPress={() => router.push({ pathname: "/forgot-password", params: { provider: provider.id } })} />
-          <Button variant="secondary" label="Create account" onPress={() => router.push({ pathname: "/sign-up", params: { provider: provider.id } })} />
+          {provider.backend === "kilter" ? (
+            <>
+              <LinkButton external label="Forgot password?" onPress={() => void Linking.openURL(provider.links.forgotPassword)} />
+              <Button variant="secondary" label="Create account" onPress={() => void Linking.openURL(provider.links.createAccount ?? provider.links.terms)} />
+            </>
+          ) : (
+            <>
+              <LinkButton label="Forgot password?" icon="chevR" onPress={() => router.push({ pathname: "/forgot-password", params: { provider: provider.id } })} />
+              <Button variant="secondary" label="Create account" onPress={() => router.push({ pathname: "/sign-up", params: { provider: provider.id } })} />
+            </>
+          )}
         </View>
       )}
       <View style={{ flex: 1 }} />

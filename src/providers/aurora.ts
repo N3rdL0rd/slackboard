@@ -26,6 +26,7 @@ export function auroraProvider(opts: { id: string; name: string; domain: string;
   return {
     id: opts.id,
     kind: "remote",
+    backend: "aurora",
     name: opts.name,
     host,
     imgHost: `https://api.${opts.domain}/img`,

@@ -10,6 +10,7 @@ import { grades } from "../data/grades";
 export const moonboard: Provider = {
   id: "moonboard",
   kind: "local",
+  backend: "local",
   name: "MoonBoard",
   host: "",
   imgHost: "",

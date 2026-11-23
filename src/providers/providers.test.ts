@@ -6,14 +6,14 @@ describe("providers", () => {
   it("each brand has its own host, image host and Bluetooth name, and ids are unique", () => {
     expect(new Set(providers.map((p) => p.id)).size).toBe(providers.length);
     expect(new Set(providers.map((p) => p.host)).size).toBe(providers.length);
-    expect(providers.map((p) => p.ble?.nameSubstring)).toEqual(["Tension", "Decoy", "Grasshopper", "Moonboard"]);
+    expect(providers.map((p) => p.ble?.nameSubstring)).toEqual(["Tension", "Decoy", "Grasshopper", "Kilter", "Moonboard"]);
     expect(getProvider("decoy").imgHost).toBe("https://api.decoyboardapp.com/img");
     expect(getProvider("grasshopper").links.climb("ABC")).toBe("https://grasshopperboardapp.com/climbs/abc");
   });
   it("MoonBoard is local: no account host, no server features, its own packet and case-insensitive name", () => {
     const m = getProvider("moonboard");
     expect(m.kind).toBe("local");
-    expect(providers.filter((p) => p.kind === "remote").map((p) => p.id)).toEqual(["tension", "decoy", "grasshopper"]);
+    expect(providers.filter((p) => p.kind === "remote").map((p) => p.id)).toEqual(["tension", "decoy", "grasshopper", "kilter"]);
     expect(Object.values(m.capabilities).some(Boolean)).toBe(false);
     expect(String.fromCharCode(...m.ble!.encode([{ position: 3, color: "00FF00" }, { position: 9, color: "FF0000" }], 0))).toBe("l#S3,E9#");
     expect(isBoardName("MoonBoard A", m.ble!)).toBe(true);
