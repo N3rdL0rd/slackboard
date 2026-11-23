@@ -40,7 +40,7 @@ export default function Accounts() {
         <Text v="screenTitle" style={{ flex: 1 }}>Accounts</Text>
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: insets.bottom + 24 }}>
-        <SyncBanner />
+        <SyncBanner inset={false} />
         <Text v="secondary">One account per brand. Used automatically.</Text>
         {providers.map((p) => {
           const acc = accounts[p.id];
