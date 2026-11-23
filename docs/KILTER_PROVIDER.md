@@ -24,9 +24,13 @@ The official app uses the browser (authorization-code) flow. The `kilter` client
 
 ### Climbs
 
+Public climb data needs no sign-in: the climb endpoints below and `GET /api/climb-stat/{uuid}` answer anonymously (checked 2026-11-23). Slackboard still sends the account's token, as the official app does. Ids are **case-sensitive** on the service and come in three spellings (lower-case hex, upper-case hex, dashed UUID), so the spelling a climb arrived with is kept (`kilter_climb_ids`).
+
 `POST /api/climbs/climbdetails/productName/edges` with `{productName, edgeLeft, edgeRight, edgeBottom, edgeTop, limit, offset}` returns an array. All edge fields are required. `.../edges/count` returns the total. Order is oldest first, so new climbs are at the tail. A climb appears once per layout it fits, so key on `(climbUuid, productLayoutUuid)`. Date filters are ignored, so edits and deletions of old climbs are not visible incrementally; a periodic full re-diff is needed.
 
-Per-climb stats: `GET /api/climb-stat/{climbUuid}`. No bulk form is known.
+Per-climb stats: `GET /api/climb-stat/{climbUuid}` (every angle; `currentDifficultyId` is the displayed grade, `officialKilterDifficulty` the benchmark one). `GET /api/climbs/curated` (signed in) returns the curated climbs with 5.6k stats rows in one 4.5 MB response. A bulk form for every climb is not known: `POST /api/climbs/climbdetails/stats` exists and answers `[]` for every body tried (its filter class has `name`, `sortBy`, `limit` and `offset`), probably because it needs more context than an anonymous call has.
+
+Own logs: `GET /api/logs`. A log is the attempts at one angle (`topped`, `flashed`, `attempts`, `climbRating`); a topped one becomes an ascent, the rest a bid.
 
 `climbConcat` is `h<placement id>p<role>` repeated (`h1404p12h1408p12`), the same information as Aurora's `p<placement>r<role>` frames.
 
@@ -48,8 +52,8 @@ Slackboard's tables follow Aurora's integer ids. The new service uses strings. P
 | `sets` | `hold_sets` (`hold_set_value` is the mask bit) |
 | `placement_roles` | `placement_types` (`short_ref` is the role id; 12 to 15 are start, middle, finish, foot) |
 | `climbs` | climb endpoint, frames rewritten `h…p…` to `p…r…` |
-| `climb_stats` | per-climb stats, fetched for climbs the user views, plus curated stats |
-| `ascents`, `bids` | `GET /api/logs` |
+| `climb_stats` | per-climb stats: curated set, logged climbs, and climbs the user opens |
+| `ascents`, `bids` | `GET /api/logs` (replaced on every sync) |
 | `circuits`, `circuits_climbs` | sync stream |
 
 The local user id is 1: the account id is a UUID and the local file is already per account.

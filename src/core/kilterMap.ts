@@ -9,7 +9,8 @@
  * Kilter's placement roles and holes are shared by all its boards, so the whole service is one Aurora "product" (id 1) and each of
  * the service's products (Original, Homewall, JUUL, ...) is a layout name.
  */
-import type { KilterClimb } from "./kilterApi";
+import { serverTime } from "./api";
+import type { KilterClimb, KilterLog, KilterStat } from "./kilterApi";
 import type { SyncResponse } from "./sync";
 
 export const KILTER_PRODUCT_ID = 1;
@@ -152,3 +153,43 @@ export function mapClimbs(list: KilterClimb[]): Row[] {
     frames_count: c.frameCount, frames_pace: c.framesPace, frames: convertFrames(c.climbConcat), is_draft: c.isDraft, is_listed: c.isListed, created_at: serverStamp(c.createdAt), is_nomatch: !c.allowMatch,
   }));
 }
+
+/** The service stamps in UTC; the logbook here keeps the device's local time, as the Aurora service's does. */
+export const localStamp = (iso: string): string => serverTime(new Date(iso));
+
+/**
+ * A topped log is a send; one that was not topped is an attempts record. A send's grade is the one the user rated it at, else the
+ * climb's grade at the time; its quality is the star rating (0 when not rated).
+ */
+export function mapLogs(logs: KilterLog[]): { ascents: Row[]; bids: Row[] } {
+  const ascents: Row[] = [];
+  const bids: Row[] = [];
+  for (const l of logs) {
+    const base = { uuid: l.logUuid, climb_uuid: l.climbUuid, angle: l.angle, is_mirror: false, user_id: KILTER_LOCAL_USER, bid_count: Math.max(1, l.attempts ?? 1), comment: l.climbRating?.comment ?? "", climbed_at: localStamp(l.createdAt), created_at: serverStamp(l.createdAt) };
+    if (l.topped) {
+      ascents.push({ ...base, attempt_id: 0, quality: l.climbRating?.rating ?? 0, difficulty: l.climbRating?.difficultyGradeId ?? l.currentDifficultyId ?? 0, is_benchmark: false });
+    } else {
+      bids.push(base);
+    }
+  }
+  return { ascents, bids };
+}
+
+/** A climb's stats at one angle: the displayed grade is the service's `currentDifficultyId`; the official (benchmark) grade is kept apart. */
+export interface StatRow {
+  climb_uuid: string;
+  angle: number;
+  display_difficulty: number;
+  benchmark_difficulty: number | null;
+  ascensionist_count: number;
+  difficulty_average: number;
+  quality_average: number;
+  fa_username: string;
+  fa_at: string;
+}
+
+export const mapStats = (list: KilterStat[]): StatRow[] =>
+  list.filter((s) => s.currentDifficultyId != null).map((s) => ({
+    climb_uuid: s.climbUuid.toUpperCase(), angle: s.angle, display_difficulty: s.currentDifficultyId, benchmark_difficulty: s.officialKilterDifficulty ?? null,
+    ascensionist_count: s.ascentCount ?? 0, difficulty_average: s.difficultyAverage ?? s.currentDifficultyId, quality_average: s.qualityAverage ?? 0, fa_username: s.faUsername ?? "", fa_at: serverStamp(s.faAt),
+  }));

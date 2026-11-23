@@ -185,6 +185,25 @@ export interface KilterStat {
 /** Per-angle stats of one climb. */
 export const kilterClimbStats = (access: string, climbUuid: string, f?: typeof fetch) => portal<KilterStat[]>(access, `/climb-stat/${encodeURIComponent(climbUuid)}`, {}, f);
 
+export interface KilterLog {
+  logUuid: string;
+  climbUuid: string;
+  climbName?: string;
+  angle: number;
+  attempts: number;
+  topped: boolean;
+  flashed?: boolean;
+  currentDifficultyId?: number | null;
+  createdAt: string;
+  climbRating?: { angle?: number; difficultyGradeId?: number | null; rating?: number | null; comment?: string | null } | null;
+}
+
+/** Every log of the signed-in user, newest first. A log is the attempts at one angle, topped or not. */
+export const kilterLogs = (access: string, f?: typeof fetch) => portal<KilterLog[]>(access, "/logs", {}, f);
+
+/** The curated climbs with their stats (one response of a few MB). Only the stats are used here. */
+export const kilterCuratedStats = async (access: string, f?: typeof fetch) => (await portal<{ climbStats?: KilterStat[] }>(access, "/climbs/curated", {}, f)).climbStats ?? [];
+
 // ---- sync stream ------------------------------------------------------------------------------
 
 export interface StreamOp {

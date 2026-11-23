@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "./db";
 import type { KilterClimb } from "./kilterApi";
-import { convertFrames, hashId, intId, mapClimbs, mapReference, serverStamp, type KilterTables } from "./kilterMap";
+import { convertFrames, hashId, intId, localStamp, mapClimbs, mapLogs, mapReference, serverStamp, type KilterTables } from "./kilterMap";
 import { CLIMB_PAGE, TAIL_OVERLAP, syncKilter } from "./kilterSync";
 import { openNodeDb } from "./nodeDb";
 import { ensureSchema } from "./schema";
@@ -42,6 +42,18 @@ const climb = (n: number, over: Partial<KilterClimb> = {}): KilterClimb => ({
 });
 
 describe("kilter mapping", () => {
+  it("maps logs: a topped log is a send at the rated grade, an untopped one is attempts", () => {
+    const base = { climbUuid: "c1", angle: 40, attempts: 3, createdAt: "2026-04-01T17:42:10.123456Z", currentDifficultyId: 17 };
+    const { ascents, bids } = mapLogs([
+      { ...base, logUuid: "a", topped: true, climbRating: { difficultyGradeId: 18, rating: 3, comment: "nice" } },
+      { ...base, logUuid: "b", topped: true },
+      { ...base, logUuid: "c", topped: false, attempts: 0 },
+    ]);
+    expect(ascents.map((a) => [a.uuid, a.difficulty, a.quality, a.comment, a.bid_count, a.user_id])).toEqual([["a", 18, 3, "nice", 3, 1], ["b", 17, 0, "", 3, 1]]);
+    expect(bids.map((b) => [b.uuid, b.bid_count])).toEqual([["c", 1]]);
+    expect(ascents[0].climbed_at).toBe(localStamp("2026-04-01T17:42:10.123456Z"));
+  });
+
   it("keeps numeric ids, hashes the rest the same way every time, and converts frames and stamps", () => {
     expect(intId("10")).toBe(10);
     expect(intId("aaaa-bbbb")).toBe(hashId("aaaa-bbbb"));
@@ -74,7 +86,7 @@ describe("kilter mapping", () => {
 });
 
 /** A fake service: the identity server, the portal's climb paging and the sync stream. */
-function service(opts: { all: () => KilterClimb[]; ps?: () => { bucket: string; next: string; ops: unknown[] }[] }) {
+function service(opts: { all: () => KilterClimb[]; ps?: () => { bucket: string; next: string; ops: unknown[] }[]; logs?: () => unknown[]; stats?: Record<string, unknown[]>; curated?: unknown[] }) {
   const log: { url: string; body?: Record<string, unknown> }[] = [];
   const f = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -84,6 +96,9 @@ function service(opts: { all: () => KilterClimb[]; ps?: () => { bucket: string; 
       const payload = Buffer.from(JSON.stringify({ sub: "user-1", preferred_username: "me" })).toString("base64url");
       return Response.json({ access_token: `h.${payload}.s`, refresh_token: "r1", expires_in: 14400 });
     }
+    if (url.endsWith("/api/logs")) return Response.json(opts.logs?.() ?? []);
+    if (url.endsWith("/climbs/curated")) return Response.json({ climbs: [], climbStats: opts.curated ?? [] });
+    if (url.includes("/climb-stat/")) return Response.json(opts.stats?.[decodeURIComponent(url.split("/climb-stat/")[1])] ?? []);
     if (url.endsWith("/count")) return Response.json(opts.all().length);
     if (url.includes("/climbdetails/")) return Response.json(opts.all().slice(Number(body.offset), Number(body.offset) + Number(body.limit)));
     if (url.endsWith("/sync/stream")) {
@@ -170,6 +185,26 @@ describe("syncKilter", () => {
     // The next pass is a full one when the count went down.
     await syncKilter(db, { ...session, token: "refresh-sync-4" }, { fetch: s.f });
     expect(await climbIds()).toEqual(["C0001", "C0003"]);
+  });
+
+  it("replaces the user's logs, and fetches the stats of logged climbs trying the spelling the service uses", async () => {
+    const all = [climb(1, { climbUuid: "ABCDEF0123456789ABCDEF0123456789" }), climb(2)];
+    const log = (id: string, uuid: string, topped: boolean) => ({ logUuid: id, climbUuid: uuid, angle: 40, attempts: 2, topped, currentDifficultyId: 17, createdAt: "2026-04-01T17:42:10.123456Z" });
+    const stat = (uuid: string) => ({ climbUuid: uuid, angle: 40, ascentCount: 4, currentDifficultyId: 17, difficultyAverage: 16.5, qualityAverage: 2.5, officialKilterDifficulty: 18, faUsername: "fa", faAt: "2020-01-02T03:04:05Z" });
+    let logs = [log("l1", "ABCDEF0123456789ABCDEF0123456789", true), log("l2", "c0002", false)];
+    // The service knows the first climb by its upper-case spelling and the second by lower case.
+    const s = service({ all: () => all, ps: () => streamOps(tables()), logs: () => logs, stats: { ABCDEF0123456789ABCDEF0123456789: [stat("ABCDEF0123456789ABCDEF0123456789")], c0002: [stat("c0002")] } });
+    await syncKilter(db, { ...session, token: "refresh-sync-6" }, { fetch: s.f });
+    expect(await db.all("SELECT uuid FROM ascents")).toEqual([{ uuid: "l1" }]);
+    expect(await db.all("SELECT uuid FROM bids")).toEqual([{ uuid: "l2" }]);
+    expect(await db.all("SELECT climb_uuid, display_difficulty, benchmark_difficulty, fa_username FROM climb_stats ORDER BY climb_uuid")).toEqual([
+      { climb_uuid: "ABCDEF0123456789ABCDEF0123456789", display_difficulty: 17, benchmark_difficulty: 18, fa_username: "fa" },
+      { climb_uuid: "C0002", display_difficulty: 17, benchmark_difficulty: 18, fa_username: "fa" },
+    ]);
+    expect(await db.all("SELECT uuid, raw FROM kilter_climb_ids")).toEqual([{ uuid: "C0002", raw: "c0002" }]);
+    logs = [log("l1", "ABCDEF0123456789ABCDEF0123456789", true)];
+    await syncKilter(db, { ...session, token: "refresh-sync-6" }, { fetch: s.f });
+    expect(await db.all("SELECT uuid FROM bids")).toHaveLength(0);
   });
 
   it("applies removals from the stream", async () => {

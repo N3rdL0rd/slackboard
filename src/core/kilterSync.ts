@@ -6,9 +6,9 @@
  */
 import type { Db } from "./db";
 import {
-  kilterAccess, kilterClimbCount, kilterClimbPage, openSyncStream, readSyncStream, type KilterTokens,
+  kilterAccess, kilterClimbCount, kilterClimbPage, kilterClimbStats, kilterCuratedStats, kilterLogs, openSyncStream, readSyncStream, type KilterStat, type KilterTokens,
 } from "./kilterApi";
-import { KILTER_LOCAL_USER, hashId, intId, mapClimbs, mapReference, serverStamp, type KilterTables } from "./kilterMap";
+import { KILTER_LOCAL_USER, hashId, intId, mapClimbs, mapLogs, mapReference, mapStats, serverStamp, type KilterTables } from "./kilterMap";
 import { applySync, getMeta, setMeta, SyncError, type SyncOptions, type SyncProgress } from "./sync";
 import type { Session } from "./api";
 
@@ -166,6 +166,8 @@ async function pullClimbs(db: Db, access: string, t: Target, opts: KilterSyncOpt
     const mine = mapClimbs(page).filter((c) => wanted.has(Number(c.layout_id)));
     await db.transaction(async () => {
       if (mine.length) await applySync(db, { climbs: mine });
+      const spelled = mine.filter((c) => String(c.uuid) !== String(c.uuid).toUpperCase()).map((c) => [String(c.uuid).toUpperCase(), String(c.uuid)]);
+      if (spelled.length) await db.batch("INSERT OR REPLACE INTO kilter_climb_ids (uuid, raw) VALUES (?, ?)", spelled);
       if (s.full && mine.length) await db.batch("INSERT OR IGNORE INTO kilter_seen (layout_id, uuid) VALUES (?, ?)", mine.map((c) => [Number(c.layout_id), String(c.uuid).toUpperCase()]));
       s.offset += page.length;
       await setMeta(db, key, JSON.stringify(s));
@@ -187,6 +189,67 @@ async function pullClimbs(db: Db, access: string, t: Target, opts: KilterSyncOpt
   return true;
 }
 
+const STAT_COLS = "climb_uuid, angle, display_difficulty, benchmark_difficulty, ascensionist_count, difficulty_average, quality_average, fa_username, fa_at";
+
+async function storeStats(db: Db, list: KilterStat[]): Promise<void> {
+  const rows = mapStats(list);
+  if (rows.length) await db.batch(`INSERT OR REPLACE INTO climb_stats (${STAT_COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, rows.map((r) => [r.climb_uuid, r.angle, r.display_difficulty, r.benchmark_difficulty, r.ascensionist_count, r.difficulty_average, r.quality_average, r.fa_username, r.fa_at]));
+}
+
+/** The user's own logs replace the local ones, so a log deleted elsewhere is gone here too. */
+async function pullLogs(db: Db, access: string, f: typeof fetch, totals: Record<string, number>): Promise<void> {
+  const logs = await kilterLogs(access, f);
+  const { ascents, bids } = mapLogs(logs);
+  await db.transaction(async () => {
+    await db.run("DELETE FROM ascents WHERE user_id = ?", [KILTER_LOCAL_USER]);
+    await db.run("DELETE FROM bids WHERE user_id = ?", [KILTER_LOCAL_USER]);
+    await applySync(db, { ascents, bids });
+  });
+  totals.logs = logs.length;
+  // A logged climb's grade is shown in the logbook, so its stats are fetched even when no list has asked for them.
+  const need = await db.all<{ climb_uuid: string }>(
+    `SELECT DISTINCT l.climb_uuid FROM (SELECT climb_uuid FROM ascents UNION SELECT climb_uuid FROM bids) l
+     WHERE NOT EXISTS (SELECT 1 FROM climb_stats s WHERE s.climb_uuid = l.climb_uuid)`);
+  await fetchStats(db, access, need.map((r) => r.climb_uuid), f);
+}
+
+/** How many stat requests run at once. */
+const STAT_PARALLEL = 4;
+
+/**
+ * Fetches and stores the stats of these climbs (all their angles). The service's ids are case-sensitive: the spelling the climb
+ * arrived with is tried first, then lower case, then upper.
+ */
+export async function fetchStats(db: Db, access: string, uuids: string[], f: typeof fetch = fetch): Promise<number> {
+  let stored = 0;
+  const queue = [...uuids];
+  const raws = new Map((await db.all<{ uuid: string; raw: string }>("SELECT uuid, raw FROM kilter_climb_ids")).map((r) => [r.uuid, r.raw]));
+  const one = async (id: string) => {
+    for (const spelling of new Set([raws.get(id) ?? id.toLowerCase(), id.toLowerCase(), id])) {
+      const list = await kilterClimbStats(access, spelling, f);
+      if (list.length) {
+        await storeStats(db, list);
+        stored += list.length;
+        return;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(STAT_PARALLEL, queue.length) }, async () => {
+    for (let id = queue.shift(); id !== undefined; id = queue.shift()) await one(id);
+  }));
+  return stored;
+}
+
+/** The curated climbs' stats come in one response; fetched on the first sync and then weekly. */
+async function pullCurated(db: Db, access: string, f: typeof fetch, totals: Record<string, number>): Promise<void> {
+  const at = Number(await getMeta(db, "kilter_curated_at")) || 0;
+  if (Date.now() - at < 7 * 86_400_000) return;
+  const stats = await kilterCuratedStats(access, f);
+  await db.transaction(async () => { await storeStats(db, stats); });
+  totals.climb_stats = (totals.climb_stats ?? 0) + stats.length;
+  await setMeta(db, "kilter_curated_at", String(Date.now()));
+}
+
 /** Brings a Kilter database up to date as far as the deadline allows. `session.token` is the refresh token. */
 export async function syncKilter(db: Db, session: Session, opts: KilterSyncOptions = {}): Promise<SyncProgress> {
   const deadline = opts.deadlineMs == null ? null : Date.now() + Math.max(0, opts.deadlineMs);
@@ -202,6 +265,8 @@ export async function syncKilter(db: Db, session: Session, opts: KilterSyncOptio
     }
     page++;
     report(true);
+    await pullLogs(db, tokens.access, opts.fetch ?? fetch, totals);
+    await pullCurated(db, tokens.access, opts.fetch ?? fetch, totals);
     for (const t of await targets(db)) {
       if (!(await pullClimbs(db, tokens.access, t, opts, deadline, totals, () => { page++; report(true); }))) return { page, totals, more: true };
     }
