@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { randomHex } from "../core/api";
 import { cleanLink } from "../core/outside";
 import {
-  afterSave, draftOf, draftProblem, gradeText, makeRopedLog, MAX_PITCHES, MAX_TRIES, newDraft, normaliseTries, recentCombos, repeatDraft, RESULT_LABEL, RESULTS, SETTING_LABEL, STYLE_LABEL, STYLES,
+  afterSave, draftOf, draftProblem, gradeText, makeRopedLog, MAX_PITCHES, MAX_TRIES, newDraft, normaliseTries, recentCombos, repeatDraft, resultLabel, RESULTS, SETTING_LABEL, STYLE_LABEL, STYLES,
   type RopedDraft, type RopedLog, type RopedResult, type RopedSetting, type RopedStyle,
 } from "../core/roped";
 import { localStamp } from "../core/shareCard";
@@ -167,7 +167,7 @@ function RopedForm() {
           <>
             <SectionLabel>Result</SectionLabel>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {RESULTS.map((x) => <Chip key={x} label={RESULT_LABEL[x]} selected={draft.result === x} onPress={() => setResult(x)} />)}
+              {RESULTS.map((x) => <Chip key={x} label={resultLabel(draft.style, x)} selected={draft.result === x} onPress={() => setResult(x)} />)}
             </View>
             {quick ? <Text v="caption" style={{ marginTop: 6 }}>{draft.result === "onsight" ? "Sent on the first try, without beta." : "Sent on the first try, with beta."}</Text> : (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 14, marginTop: 10 }}>

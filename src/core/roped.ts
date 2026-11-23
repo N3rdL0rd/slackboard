@@ -16,6 +16,8 @@ export type RopedResult = "onsight" | "flash" | "redpoint" | "fell" | "hung" | "
 export const STYLE_LABEL: Record<RopedStyle, string> = { sport: "Sport", trad: "Trad", toprope: "Top rope", autobelay: "Autobelay" };
 export const SETTING_LABEL: Record<RopedSetting, string> = { indoor: "Indoor", outdoor: "Outdoor" };
 export const RESULT_LABEL: Record<RopedResult, string> = { onsight: "Onsight", flash: "Flash", redpoint: "Redpoint", fell: "Fell", hung: "Hung", project: "Project" };
+/** A result's label for a style: a top rope send is a "Send", since redpointing means leading (sport, trad). Storage keeps "redpoint". */
+export const resultLabel = (style: RopedStyle, r: RopedResult): string => (style === "toprope" && r === "redpoint" ? "Send" : RESULT_LABEL[r]);
 export const STYLES: RopedStyle[] = ["sport", "trad", "toprope", "autobelay"];
 export const RESULTS: RopedResult[] = ["onsight", "flash", "redpoint", "fell", "hung", "project"];
 
@@ -162,7 +164,8 @@ export function gradeText(l: Pick<RopedLog, "grade" | "gradeSystem">, system: Ro
 export function describeRoped(l: RopedLog): string {
   const where = l.setting === "indoor" ? "indoor" : "outdoor";
   if (l.style === "autobelay") return `${STYLE_LABEL[l.style]}, ${where}, ${l.attempts} ${l.attempts === 1 ? "lap" : "laps"}`;
-  const tries = l.result === "redpoint" && l.attempts > 1 ? `redpoint in ${l.attempts}` : RESULT_LABEL[l.result].toLowerCase();
+  const word = resultLabel(l.style, l.result).toLowerCase();
+  const tries = l.result === "redpoint" && l.attempts > 1 ? `${word} in ${l.attempts}` : word;
   return `${STYLE_LABEL[l.style]}, ${where}, ${tries}`;
 }
 

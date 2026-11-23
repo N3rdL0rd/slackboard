@@ -112,6 +112,8 @@ describe("text", () => {
     expect(describeRoped(log())).toBe("Sport, indoor, redpoint");
     expect(describeRoped(log({ attempts: 3 }))).toBe("Sport, indoor, redpoint in 3");
     expect(describeRoped(log({ result: "fell", setting: "outdoor" }))).toBe("Sport, outdoor, fell");
+    expect(describeRoped(log({ style: "toprope", attempts: 3 }))).toBe("Top rope, indoor, send in 3");
+    expect(describeRoped(log({ style: "trad", attempts: 3 }))).toBe("Trad, indoor, redpoint in 3");
     expect(describeRoped(log({ style: "autobelay", attempts: 6 }))).toBe("Autobelay, indoor, 6 laps");
     expect(describeRoped(log({ style: "autobelay", attempts: 1 }))).toBe("Autobelay, indoor, 1 lap");
     expect(ropedTitle(log())).toBe("5.10c sport");
