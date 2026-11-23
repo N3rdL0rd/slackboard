@@ -5,8 +5,12 @@ import { ensureLocalSchema } from "../core/logicalCircuits";
 import { ensureSchema } from "../core/schema";
 import { DEFAULT_PROVIDER } from "../providers";
 
-/** expo-sqlite behind the core's Db interface. */
+/**
+ * expo-sqlite behind the core's Db interface. A transaction started while another is open joins it (the core nests them, as the
+ * node adapter does); expo-sqlite itself throws "cannot start a transaction within a transaction".
+ */
 export function wrap(raw: SQLite.SQLiteDatabase): Db {
+  let depth = 0;
   return {
     exec: (sql) => raw.execAsync(sql),
     run: async (sql, params = []) => { await raw.runAsync(sql, params); },
@@ -20,9 +24,16 @@ export function wrap(raw: SQLite.SQLiteDatabase): Db {
       }
     },
     transaction: async <T,>(fn: () => Promise<T>) => {
-      let out!: T;
-      await raw.withTransactionAsync(async () => { out = await fn(); });
-      return out;
+      if (depth++ > 0) {
+        try { return await fn(); } finally { depth--; }
+      }
+      try {
+        let out!: T;
+        await raw.withTransactionAsync(async () => { out = await fn(); });
+        return out;
+      } finally {
+        depth--;
+      }
     },
   };
 }
