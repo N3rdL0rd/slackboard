@@ -30,6 +30,8 @@ Public climb data needs no sign-in: the climb endpoints below and `GET /api/clim
 
 Per-climb stats: `GET /api/climb-stat/{climbUuid}` (every angle; `currentDifficultyId` is the displayed grade, `officialKilterDifficulty` the benchmark one). `GET /api/climbs/curated` (signed in) returns the curated climbs with 5.6k stats rows in one 4.5 MB response. A bulk form for every climb is not known: `POST /api/climbs/climbdetails/stats` exists and answers `[]` for every body tried (its filter class has `name`, `sortBy`, `limit` and `offset`), probably because it needs more context than an anonymous call has.
 
+Deleted climbs: `GET /api/climbs/customactions` lists `{climbUuid, action, createdAt}` for climbs that were deleted (`DELETED`) or taken back to draft (`CHANGED_TO_DRAFT`) since June 2026: about 30k entries, 3.4 MB, and it takes no date filter. It is fetched every six hours, after the climb pass. Deletions from before June are only caught by the full pass every 14 days.
+
 Own logs: `GET /api/logs`. A log is the attempts at one angle (`topped`, `flashed`, `attempts`, `climbRating`); a topped one becomes an ascent, the rest a bid.
 
 `climbConcat` is `h<placement id>p<role>` repeated (`h1404p12h1408p12`), the same information as Aurora's `p<placement>r<role>` frames.
@@ -58,8 +60,15 @@ Slackboard's tables follow Aurora's integer ids. The new service uses strings. P
 
 The local user id is 1: the account id is a UUID and the local file is already per account.
 
+## Writes (not built)
+
+Write calls take JSON that maps onto Java classes (`com.climbalong.kilterboardmicroservice.domain.*`: `Log`, `ClimbRating`, `Climb`, `Circuit`, `CircuitClimb`, `UserFollower`, `UserBlockedClimb`, `ReportClimb`, `Wall`, `RecentlyDisplayedClimb`, `UserSettings`). Seen on 2026-11-23: `POST /v2/logs` and `/v2/climb-rating` check that the body's `userUuid` is the caller ("Trying to add log for another user", 401); `POST /v2/logs/bulk` takes an array (an empty one answers 204); climbs are created with `POST /climbs/create-climb/transaction` (a `Transaction` holding a climb); circuits with `POST /circuits` (an "invalid playlist payload" check) and `POST /circuit-climbs`; follows with `POST /followers/user`; blocking with `POST /users/block-climb`; reports with `POST /report-climb`. A well-formed `Log` for a real climb answered 500 with an empty body from an account that had signed in but never opened the official app (`GET /users/user-settings` says "Unable to find a user connected to the ID"), so an account probably has to be set up by the official app first. The field names are not yet confirmed, and a request body that is wrong in a way the server accepts can change a real account, so these are built only against a captured request from the official app.
+
 ## Open items
 
-- Writes (logs, ratings, circuits, follows): body shapes for `/api/v2/logs`, `/api/v2/climb-rating`, `/api/climbs/create-climb/transaction` are not known yet. Capture them from a real session before building; until then Slackboard is read-only for Kilter.
+- Writes: capture the official app's requests, then build them behind `submit` (Kilter changes are queued, not sent, until then).
+- The app's user agent (`KILTER_USER_AGENT` is a placeholder).
+- Images: `GET /api/image/{path}` is the route (it answers "Image not found" anonymously); which path and whether a token is needed is not known, so board pictures are unchecked.
 - Whether the new controllers use Aurora's Bluetooth packets is unverified.
-- Stats at scale: no bulk endpoint is known.
+- Stats at scale: no bulk call was found (probed routes and filters on 2026-11-23); stats load when a climb opens.
+- The board list: the service's own list of a user's boards is not known, so boards are kept on the phone.

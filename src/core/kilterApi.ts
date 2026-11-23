@@ -201,6 +201,15 @@ export interface KilterLog {
 /** Every log of the signed-in user, newest first. A log is the attempts at one angle, topped or not. */
 export const kilterLogs = (access: string, f?: typeof fetch) => portal<KilterLog[]>(access, "/logs", {}, f);
 
+export interface KilterClimbAction {
+  climbUuid: string;
+  action: "DELETED" | "CHANGED_TO_DRAFT";
+  createdAt: string;
+}
+
+/** Climbs that were deleted or taken back to draft since 2026-06 (the whole list every time: it takes no date). A few MB. */
+export const kilterClimbActions = (access: string, f?: typeof fetch) => portal<KilterClimbAction[]>(access, "/climbs/customactions", {}, f);
+
 /** The curated climbs with their stats (one response of a few MB). Only the stats are used here. */
 export const kilterCuratedStats = async (access: string, f?: typeof fetch) => (await portal<{ climbStats?: KilterStat[] }>(access, "/climbs/curated", {}, f)).climbStats ?? [];
 

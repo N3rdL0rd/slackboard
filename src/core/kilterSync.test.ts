@@ -86,7 +86,7 @@ describe("kilter mapping", () => {
 });
 
 /** A fake service: the identity server, the portal's climb paging and the sync stream. */
-function service(opts: { all: () => KilterClimb[]; ps?: () => { bucket: string; next: string; ops: unknown[] }[]; logs?: () => unknown[]; stats?: Record<string, unknown[]>; curated?: unknown[] }) {
+function service(opts: { all: () => KilterClimb[]; ps?: () => { bucket: string; next: string; ops: unknown[] }[]; logs?: () => unknown[]; stats?: Record<string, unknown[]>; curated?: unknown[]; actions?: unknown[] }) {
   const log: { url: string; body?: Record<string, unknown> }[] = [];
   const f = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -97,6 +97,7 @@ function service(opts: { all: () => KilterClimb[]; ps?: () => { bucket: string; 
       return Response.json({ access_token: `h.${payload}.s`, refresh_token: "r1", expires_in: 14400 });
     }
     if (url.endsWith("/api/logs")) return Response.json(opts.logs?.() ?? []);
+    if (url.endsWith("/climbs/customactions")) return Response.json(opts.actions ?? []);
     if (url.endsWith("/climbs/curated")) return Response.json({ climbs: [], climbStats: opts.curated ?? [] });
     if (url.includes("/climb-stat/")) return Response.json(opts.stats?.[decodeURIComponent(url.split("/climb-stat/")[1])] ?? []);
     if (url.endsWith("/count")) return Response.json(opts.all().length);
@@ -205,6 +206,22 @@ describe("syncKilter", () => {
     logs = [log("l1", "ABCDEF0123456789ABCDEF0123456789", true)];
     await syncKilter(db, { ...session, token: "refresh-sync-6" }, { fetch: s.f });
     expect(await db.all("SELECT uuid FROM bids")).toHaveLength(0);
+  });
+
+  it("removes climbs the service says were deleted and hides ones taken back to draft", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const all = [climb(1), climb(2), climb(3)];
+    const actions: unknown[] = [];
+    const s = service({ all: () => all, ps: () => streamOps(tables()), actions });
+    await syncKilter(db, { ...session, token: "refresh-sync-7" }, { fetch: s.f });
+    expect(await climbIds()).toEqual(["C0001", "C0002", "C0003"]);
+    // Same count, so the next pass is only a tail pass and would never notice: the list does.
+    all[0] = climb(4);
+    actions.push({ climbUuid: "c0001", action: "DELETED", createdAt: "2026-06-02T08:27:57Z" }, { climbUuid: "c0003", action: "CHANGED_TO_DRAFT", createdAt: "2026-06-03T08:27:57Z" });
+    vi.setSystemTime(Date.now() + 7 * 3_600_000);
+    const res = await syncKilter(db, { ...session, token: "refresh-sync-7" }, { fetch: s.f });
+    expect(res.totals.removed).toBe(1);
+    expect(await db.all("SELECT uuid, is_draft FROM climbs ORDER BY uuid")).toEqual([{ uuid: "C0002", is_draft: 0 }, { uuid: "C0003", is_draft: 1 }, { uuid: "C0004", is_draft: 0 }]);
   });
 
   it("applies removals from the stream", async () => {

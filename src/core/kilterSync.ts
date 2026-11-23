@@ -6,7 +6,7 @@
  */
 import type { Db } from "./db";
 import {
-  kilterAccess, kilterClimbCount, kilterClimbPage, kilterClimbStats, kilterCuratedStats, kilterLogs, openSyncStream, readSyncStream, type KilterStat, type KilterTokens,
+  kilterAccess, kilterClimbActions, kilterClimbCount, kilterClimbPage, kilterClimbStats, kilterCuratedStats, kilterLogs, openSyncStream, readSyncStream, type KilterStat, type KilterTokens,
 } from "./kilterApi";
 import { KILTER_LOCAL_USER, hashId, intId, mapClimbs, mapLogs, mapReference, mapStats, serverStamp, type KilterTables } from "./kilterMap";
 import { applySync, getMeta, setMeta, SyncError, type SyncOptions, type SyncProgress } from "./sync";
@@ -256,6 +256,27 @@ export async function refreshClimbStats(db: Db, access: string, uuid: string, f:
   return stored > 0;
 }
 
+/** How often the list of deleted climbs is fetched again. */
+export const ACTIONS_EVERY_MS = 6 * 3_600_000;
+
+/** Applies the service's list of deleted climbs and climbs taken back to draft, so they leave the lists without a full pass. */
+async function pullActions(db: Db, access: string, f: typeof fetch, totals: Record<string, number>, now = Date.now()): Promise<void> {
+  if (now - (Number(await getMeta(db, "kilter_actions_at")) || 0) < ACTIONS_EVERY_MS) return;
+  const actions = await kilterClimbActions(access, f);
+  const ids = (a: string) => actions.filter((x) => x.action === a).map((x) => [x.climbUuid.toUpperCase()]);
+  const deleted = ids("DELETED");
+  await db.transaction(async () => {
+    if (deleted.length) {
+      await db.batch("DELETE FROM climbs WHERE uuid = ?", deleted);
+      await db.batch("DELETE FROM climb_stats WHERE climb_uuid = ?", deleted);
+    }
+    const drafts = ids("CHANGED_TO_DRAFT");
+    if (drafts.length) await db.batch("UPDATE climbs SET is_draft = 1 WHERE uuid = ?", drafts);
+    await setMeta(db, "kilter_actions_at", String(now));
+  });
+  totals.removed = deleted.length;
+}
+
 /** The curated climbs' stats come in one response; fetched on the first sync and then weekly. */
 async function pullCurated(db: Db, access: string, f: typeof fetch, totals: Record<string, number>): Promise<void> {
   const at = Number(await getMeta(db, "kilter_curated_at")) || 0;
@@ -286,6 +307,8 @@ export async function syncKilter(db: Db, session: Session, opts: KilterSyncOptio
     for (const t of await targets(db)) {
       if (!(await pullClimbs(db, tokens.access, t, opts, deadline, totals, () => { page++; report(true); }))) return { page, totals, more: true };
     }
+    // After the climbs, so a climb the list removes is not put back by a page.
+    await pullActions(db, tokens.access, opts.fetch ?? fetch, totals);
   } catch (e) {
     if (opts.signal?.aborted) return { page, totals, more: true };
     throw e;
