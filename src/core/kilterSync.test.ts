@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "./db";
 import type { KilterClimb } from "./kilterApi";
 import { convertFrames, hashId, intId, localStamp, mapClimbs, mapLogs, mapReference, serverStamp, type KilterTables } from "./kilterMap";
-import { CLIMB_PAGE, TAIL_OVERLAP, syncKilter } from "./kilterSync";
+import { CLIMB_PAGE, STREAM_IDLE_MS, TAIL_OVERLAP, syncKilter } from "./kilterSync";
 import { openNodeDb } from "./nodeDb";
 import { ensureSchema } from "./schema";
 
@@ -237,6 +237,37 @@ describe("syncKilter", () => {
     await syncKilter(db, { ...session, token: "refresh-sync-8" }, { fetch: clear.f });
     expect(await db.all("SELECT uuid FROM circuits ORDER BY uuid")).toEqual([{ uuid: "a" }, { uuid: "c" }]);
     expect(await db.all("SELECT id FROM placements WHERE id = 3408")).toHaveLength(1);
+  });
+
+  it("carries on without fresh reference data when the stream goes quiet, but fails a first download that does", async () => {
+    const all = [climb(1)];
+    const s = service({ all: () => all, ps: () => streamOps(tables()) });
+    await syncKilter(db, { ...session, token: "refresh-sync-9" }, { fetch: s.f });
+    // A service that never answers the request, and one that answers and then says nothing.
+    const deaf = (async (input: RequestInfo | URL, init?: RequestInit) => (String(input).endsWith("/sync/stream") ? new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(new Error("aborted")))) : s.f(input, init))) as typeof fetch;
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const unanswered = syncKilter(db, { ...session, token: "refresh-sync-9" }, { fetch: deaf });
+    await vi.advanceTimersByTimeAsync(STREAM_IDLE_MS + 1);
+    expect((await unanswered).totals.stalled).toBe(1);
+    vi.useRealTimers();
+    const quiet = (async (input: RequestInfo | URL, init?: RequestInit) => (String(input).endsWith("/sync/stream") ? new Response(new ReadableStream({ start() {} })) : s.f(input, init))) as typeof fetch;
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const later = syncKilter(db, { ...session, token: "refresh-sync-9" }, { fetch: quiet });
+    await vi.advanceTimersByTimeAsync(STREAM_IDLE_MS + 1);
+    const res = await later;
+    vi.useRealTimers();
+    expect(res.more).toBe(false);
+    expect(res.totals.stalled).toBe(1);
+    expect(await climbIds()).toEqual(["C0001"]);
+
+    // With nothing downloaded yet there is nothing to carry on with.
+    const fresh = openNodeDb();
+    await ensureSchema(fresh);
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const first = syncKilter(fresh, { ...session, token: "refresh-sync-10" }, { fetch: quiet });
+    const failed = expect(first).rejects.toThrow("stopped answering");
+    await vi.advanceTimersByTimeAsync(STREAM_IDLE_MS + 1);
+    await failed;
   });
 
   it("applies removals from the stream", async () => {

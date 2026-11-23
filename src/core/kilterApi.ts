@@ -243,11 +243,11 @@ export interface SyncResponse {
   chunks: AsyncIterable<string>;
   close: () => void;
 }
-export type SyncTransport = (url: string, init: { headers: Record<string, string>; body: string }) => Promise<SyncResponse>;
+export type SyncTransport = (url: string, init: { headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<SyncResponse>;
 
 /** A transport over `fetch` with a streaming body (Node, and anywhere `fetch` streams). The phone uses XMLHttpRequest instead (state/kilterStream.ts). */
 export const fetchTransport = (fetchImpl: typeof fetch = fetch): SyncTransport => async (url, init) => {
-  const res = await fetchImpl(url, { method: "POST", credentials: "omit", headers: init.headers, body: init.body });
+  const res = await fetchImpl(url, { method: "POST", credentials: "omit", headers: init.headers, body: init.body, signal: init.signal });
   const reader = res.body?.getReader();
   async function* chunks() {
     if (!reader) throw new SyncError("The sync service sent no stream");
@@ -284,11 +284,12 @@ export async function* readSyncStream(chunks: AsyncIterable<string>): AsyncGener
 }
 
 /** Opens the sync stream, asking only for what is newer than the last operation held for each bucket. */
-export async function openSyncStream(access: string, after: Record<string, string>, clientId: string, transport: SyncTransport = fetchTransport()): Promise<SyncResponse> {
+export async function openSyncStream(access: string, after: Record<string, string>, clientId: string, transport: SyncTransport = fetchTransport(), signal?: AbortSignal): Promise<SyncResponse> {
   let res: SyncResponse;
   try {
     res = await transport(`${KILTER_SYNC}/sync/stream`, {
       headers: headers({ Authorization: `Bearer ${access}`, "Content-Type": "application/json", Accept: "application/x-ndjson" }),
+      signal,
       body: JSON.stringify({ buckets: Object.entries(after).map(([name, a]) => ({ name, after: a })), include_checksum: true, raw_data: false, client_id: clientId, parameters: {} }),
     });
   } catch (e) {

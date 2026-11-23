@@ -42,14 +42,52 @@ async function clientId(db: Db): Promise<string> {
   return id;
 }
 
-/** Pulls whatever the stream has that is newer than what is held. Returns the tables that changed. */
+/** A stream that sends nothing for this long is given up on. */
+export const STREAM_IDLE_MS = 45_000;
+const STALLED = Symbol("stalled");
+
+/** Waits for a promise, but gives up (resolving STALLED) after `ms` of nothing. */
+async function orStall<T>(p: Promise<T>, ms: number): Promise<T | typeof STALLED> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([p, new Promise<typeof STALLED>((resolve) => { timer = setTimeout(() => resolve(STALLED), ms); })]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Pulls whatever the stream has that is newer than what is held. Returns the tables that changed. A stream that goes quiet is given
+ * up on: for a first download that is an error (nothing can be built without it); later it only means reference data is not
+ * refreshed this time, and the rest of the sync goes ahead.
+ */
 async function pullStream(db: Db, access: string, opts: KilterSyncOptions, totals: Record<string, number>): Promise<Set<string>> {
   const saved = JSON.parse((await getMeta(db, BUCKETS_KEY)) ?? "{}") as Record<string, string>;
   const next = { ...saved };
   const changed = new Set<string>();
-  const res = await openSyncStream(access, saved, await clientId(db), opts.transport ?? fetchTransport(opts.fetch ?? fetch));
+  // The service may not answer at all (seen on a phone): give up on the request, with the same rule as for a stream gone quiet.
+  const hangUp = new AbortController();
+  const opening = openSyncStream(access, saved, await clientId(db), opts.transport ?? fetchTransport(opts.fetch ?? fetch), hangUp.signal);
+  const opened = await orStall(opening, STREAM_IDLE_MS);
+  if (opened === STALLED) {
+    hangUp.abort();
+    opening.catch(() => undefined);
+    if (!Object.keys(saved).length) throw new SyncError("The sync service stopped answering");
+    totals.stalled = 1;
+    return changed;
+  }
+  const res = opened;
+  const messages = readSyncStream(res.chunks);
   try {
-    for await (const m of readSyncStream(res.chunks)) {
+    for (;;) {
+      const step = await orStall(messages.next(), STREAM_IDLE_MS);
+      if (step === STALLED) {
+        if (!Object.keys(saved).length) throw new SyncError("The sync service stopped answering");
+        totals.stalled = 1;
+        return changed;
+      }
+      if (step.done) break;
+      const m = step.value;
       if (opts.signal?.aborted) throw new SyncError("Sync cancelled");
       if (m.kind !== "data") continue;
       await db.transaction(async () => {

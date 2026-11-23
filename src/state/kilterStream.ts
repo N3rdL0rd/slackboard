@@ -5,7 +5,7 @@ import type { SyncResponse, SyncTransport } from "../core/kilterApi";
  * while the service keeps the connection open (it does, after the last checkpoint). Expo's streaming `fetch` never returned for a
  * small response from this service, which stalled every sync after the first.
  */
-export function xhrTransport(signal?: AbortSignal): SyncTransport {
+export function xhrTransport(outer?: AbortSignal): SyncTransport {
   return (url, init) =>
     new Promise<SyncResponse>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
@@ -67,7 +67,17 @@ export function xhrTransport(signal?: AbortSignal): SyncTransport {
       };
       xhr.onerror = () => fail("the connection failed");
       xhr.ontimeout = () => fail("the connection timed out");
-      signal?.addEventListener("abort", () => { xhr.abort(); ended = true; wake(); });
+      const stop = () => {
+        xhr.abort();
+        ended = true;
+        if (!opened) {
+          opened = true;
+          reject(new Error("the request was cancelled"));
+        }
+        wake();
+      };
+      outer?.addEventListener("abort", stop);
+      init.signal?.addEventListener("abort", stop);
       xhr.send(init.body);
     });
 }
