@@ -39,8 +39,9 @@ CREATE TABLE IF NOT EXISTS circuits (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, 
 CREATE TABLE IF NOT EXISTS circuits_climbs (circuit_uuid TEXT NOT NULL, climb_uuid TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY (circuit_uuid, climb_uuid));
 -- Changes made on this device that the server has not accepted yet, sent in order (see outbox.ts). Added without a
 -- schema bump: IF NOT EXISTS creates it on existing installs without dropping the synced data.
--- Kilter only: the sync stream's rows as received (re-mapped into the tables above when they change), and the climbs a full pass has met.
-CREATE TABLE IF NOT EXISTS kilter_ps (object_type TEXT NOT NULL, object_id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (object_type, object_id));
+-- Kilter only: the sync stream's rows as received, kept by the bucket they came in (a CLEAR empties one bucket), and re-mapped into the tables above when they change.
+DROP TABLE IF EXISTS kilter_ps;
+CREATE TABLE IF NOT EXISTS kilter_rows (bucket TEXT NOT NULL, object_type TEXT NOT NULL, object_id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (bucket, object_type, object_id));
 -- Kilter only: the service's ids are case-sensitive and the app upper-cases ids, so the spelling a climb arrived with is kept (when it differs).
 CREATE TABLE IF NOT EXISTS kilter_climb_ids (uuid TEXT PRIMARY KEY, raw TEXT NOT NULL);
 -- Kilter only: when a climb's stats were last asked for, so a climb with none is not asked about again at once.

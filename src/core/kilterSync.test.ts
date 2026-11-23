@@ -224,6 +224,21 @@ describe("syncKilter", () => {
     expect(await db.all("SELECT uuid, is_draft FROM climbs ORDER BY uuid")).toEqual([{ uuid: "C0002", is_draft: 0 }, { uuid: "C0003", is_draft: 1 }, { uuid: "C0004", is_draft: 0 }]);
   });
 
+  it("empties only the bucket a CLEAR arrives in", async () => {
+    const circuit = (id: string) => put("circuits", { circuit_uuid: id, name: id, is_public: 1, user_uuid: "u", created_at: "2026-01-01 00:00:00Z", updated_at: "2026-01-01 00:00:00Z" }, id);
+    const first = service({ all: () => [], ps: () => [
+      ...streamOps(tables()),
+      { bucket: 'highlighted_circuits["a"]', next: "5", ops: [circuit("a")] },
+      { bucket: 'highlighted_circuits["b"]', next: "6", ops: [circuit("b")] },
+    ] });
+    await syncKilter(db, { ...session, token: "refresh-sync-8" }, { fetch: first.f });
+    expect(await db.all("SELECT uuid FROM circuits ORDER BY uuid")).toEqual([{ uuid: "a" }, { uuid: "b" }]);
+    const clear = service({ all: () => [], ps: () => [{ bucket: 'highlighted_circuits["b"]', next: "7", ops: [{ op: "CLEAR" }, circuit("c")] }] });
+    await syncKilter(db, { ...session, token: "refresh-sync-8" }, { fetch: clear.f });
+    expect(await db.all("SELECT uuid FROM circuits ORDER BY uuid")).toEqual([{ uuid: "a" }, { uuid: "c" }]);
+    expect(await db.all("SELECT id FROM placements WHERE id = 3408")).toHaveLength(1);
+  });
+
   it("applies removals from the stream", async () => {
     const t = tables();
     const s = service({ all: () => [], ps: () => streamOps(t) });

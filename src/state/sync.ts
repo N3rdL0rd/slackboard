@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { syncKilter } from "../core/kilterSync";
+import { xhrTransport } from "./kilterStream";
 import type { ProviderId } from "../core/provider";
 import { SyncError, getMeta, setMeta, syncAll, type SyncOptions, type SyncProgress } from "../core/sync";
 import { getDb } from "../data/sqlite";
@@ -93,16 +94,9 @@ export const useSync = create<SyncState>()(
             deadlineMs: options.deadlineMs, fetch: deadlineFetch, signal,
             onProgress: (progress) => { if (!signal.aborted) patch(provider, { progress }); },
           };
-          let res;
-          if (getProvider(provider).backend === "kilter") {
-            // Kilter streams its sync response, which React Native's own fetch cannot read piece by piece; Expo's can. It is loaded
-            // here so the other providers never pull it in. The cast: Expo's fetch has its own init type but takes what the sync passes.
-            const { fetch: expoFetch } = await import("expo/fetch");
-            const streamFetch = ((input: RequestInfo | URL, init?: RequestInit) => expoFetch(String(input), { ...init, signal: controller.signal } as never)) as unknown as typeof fetch;
-            res = await syncKilter(db, session, { ...opts, streamFetch, onRotate: (t) => void saveToken(provider, t.refresh) });
-          } else {
-            res = await syncAll(db, session, opts);
-          }
+          const res = getProvider(provider).backend === "kilter"
+            ? await syncKilter(db, session, { ...opts, transport: xhrTransport(controller.signal), onRotate: (t) => void saveToken(provider, t.refresh) })
+            : await syncAll(db, session, opts);
           if (signal.aborted) return;
           if (controller.signal.aborted) res.more = true;
           const now = Date.now();

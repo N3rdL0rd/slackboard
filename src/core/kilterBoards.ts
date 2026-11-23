@@ -37,7 +37,7 @@ export async function deleteKilterWall(db: Db, uuid: string): Promise<void> {
 }
 
 async function rows(db: Db, type: string): Promise<Row[]> {
-  return (await db.all<{ data: string }>("SELECT data FROM kilter_ps WHERE object_type = ?", [type])).map((r) => JSON.parse(r.data) as Row);
+  return (await db.all<{ data: string }>("SELECT data FROM kilter_rows WHERE object_type = ? GROUP BY object_id", [type])).map((r) => JSON.parse(r.data) as Row);
 }
 
 /** Gyms with a position, from the sync stream. The app's gym ids are numbers, so a gym's id is a hash of its uuid. */

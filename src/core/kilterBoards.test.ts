@@ -22,7 +22,7 @@ beforeEach(async () => {
     ],
     placement_types: [],
   }));
-  const put = (type: string, id: string, row: Record<string, unknown>) => db.run("INSERT INTO kilter_ps (object_type, object_id, data) VALUES (?, ?, ?)", [type, id, JSON.stringify(row)]);
+  const put = (type: string, id: string, row: Record<string, unknown>) => db.run("INSERT INTO kilter_rows (bucket, object_type, object_id, data) VALUES ('global_gyms[]', ?, ?, ?)", [type, id, JSON.stringify(row)]);
   await put("gyms", "g1", { gym_uuid: "g1", name: "Boulder Barn", latitude: 51.5, longitude: -0.1, is_listed: 1, city: "London", address: "1 Road" });
   await put("gyms", "g2", { gym_uuid: "g2", name: "No Boards Gym", latitude: 1, longitude: 2, is_listed: 1 });
   await put("walls", "w1", { wall_uuid: "w1", name: "OG", gym_uuid: "g1", product_layout_uuid: "10", is_adjustable: 1, angle: 45, serial_number: "752001", accumulated_hold_set_value: 3, is_listed: 1 });

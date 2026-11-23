@@ -1,20 +1,20 @@
 /**
  * Keeps a Kilter database in step with the service (docs/KILTER_PROVIDER.md). Two sources feed the same tables the Aurora sync
- * fills: the PowerSync stream (reference data, circuits, beta links; kept raw in `kilter_ps` and re-mapped when it changes) and the
+ * fills: the PowerSync stream (reference data, circuits, beta links; kept raw in `kilter_rows` and re-mapped when it changes) and the
  * paged climb endpoint (only the climbs of layouts the user has a board for). Each call does as much as its deadline allows and
  * says whether more is left, like syncAll.
  */
 import type { Db } from "./db";
 import {
-  kilterAccess, kilterClimbActions, kilterClimbCount, kilterClimbPage, kilterClimbStats, kilterCuratedStats, kilterLogs, openSyncStream, readSyncStream, type KilterStat, type KilterTokens,
+  kilterAccess, kilterClimbActions, kilterClimbCount, kilterClimbPage, kilterClimbStats, kilterCuratedStats, kilterLogs, fetchTransport, openSyncStream, readSyncStream, type KilterStat, type KilterTokens, type SyncTransport,
 } from "./kilterApi";
 import { KILTER_LOCAL_USER, hashId, intId, mapClimbs, mapLogs, mapReference, mapStats, serverStamp, type KilterTables } from "./kilterMap";
 import { applySync, getMeta, setMeta, SyncError, type SyncOptions, type SyncProgress } from "./sync";
 import type { Session } from "./api";
 
 export interface KilterSyncOptions extends SyncOptions {
-  /** A fetch that can stream a response body (expo/fetch on the phone). Defaults to `fetch`. */
-  streamFetch?: typeof fetch;
+  /** How the sync stream is read. Defaults to one over `fetch`; the phone passes one over XMLHttpRequest (state/kilterStream.ts). */
+  transport?: SyncTransport;
   /** Called when the service replaced the refresh token; the caller keeps the new one in place of the session's. */
   onRotate?: (t: KilterTokens) => void;
 }
@@ -26,8 +26,8 @@ export const TAIL_OVERLAP = 500;
 /** Every this many days a pass starts over from the first climb, to notice deletions and edits. */
 export const FULL_PASS_DAYS = 14;
 
-const REFERENCE_TABLES = ["products", "products_angles", "placement_roles", "holes", "sets", "layouts", "product_sizes", "product_sizes_layouts_sets", "leds", "placements", "beta_links"];
-const BUCKETS_KEY = "kilter_buckets";
+const REFERENCE_TABLES = ["products", "products_angles", "placement_roles", "holes", "sets", "layouts", "product_sizes", "product_sizes_layouts_sets", "leds", "placements", "beta_links", "circuits", "circuits_climbs"];
+const BUCKETS_KEY = "kilter_cursors";
 const CLIENT_KEY = "kilter_client_id";
 
 /** Table names that change what the reference mapping produces. */
@@ -47,27 +47,32 @@ async function pullStream(db: Db, access: string, opts: KilterSyncOptions, total
   const saved = JSON.parse((await getMeta(db, BUCKETS_KEY)) ?? "{}") as Record<string, string>;
   const next = { ...saved };
   const changed = new Set<string>();
-  const res = await openSyncStream(access, saved, await clientId(db), undefined, opts.streamFetch ?? opts.fetch ?? fetch);
-  for await (const m of readSyncStream(res)) {
-    if (opts.signal?.aborted) throw new SyncError("Sync cancelled");
-    if (m.kind !== "data") continue;
-    await db.transaction(async () => {
-      const put: [string, string, string][] = [];
-      for (const op of m.ops) {
-        if (op.op === "CLEAR") {
-          await db.run("DELETE FROM kilter_ps");
-          continue;
+  const res = await openSyncStream(access, saved, await clientId(db), opts.transport ?? fetchTransport(opts.fetch ?? fetch));
+  try {
+    for await (const m of readSyncStream(res.chunks)) {
+      if (opts.signal?.aborted) throw new SyncError("Sync cancelled");
+      if (m.kind !== "data") continue;
+      await db.transaction(async () => {
+        const put: [string, string, string, string][] = [];
+        for (const op of m.ops) {
+          // CLEAR empties the bucket it arrives in, not the whole database.
+          if (op.op === "CLEAR") {
+            await db.run("DELETE FROM kilter_rows WHERE bucket = ?", [m.bucket]);
+            continue;
+          }
+          if (!op.object_type || op.object_id == null) continue;
+          if (op.op === "REMOVE") await db.run("DELETE FROM kilter_rows WHERE bucket = ? AND object_type = ? AND object_id = ?", [m.bucket, op.object_type, op.object_id]);
+          else if (op.op === "PUT") put.push([m.bucket, op.object_type, op.object_id, JSON.stringify(op.data ?? {})]);
+          else continue;
+          changed.add(op.object_type);
+          totals[op.object_type] = (totals[op.object_type] ?? 0) + 1;
         }
-        if (!op.object_type || op.object_id == null) continue;
-        if (op.op === "REMOVE") await db.run("DELETE FROM kilter_ps WHERE object_type = ? AND object_id = ?", [op.object_type, op.object_id]);
-        else if (op.op === "PUT") put.push([op.object_type, op.object_id, JSON.stringify(op.data ?? {})]);
-        else continue;
-        changed.add(op.object_type);
-        totals[op.object_type] = (totals[op.object_type] ?? 0) + 1;
-      }
-      if (put.length) await db.batch("INSERT OR REPLACE INTO kilter_ps (object_type, object_id, data) VALUES (?, ?, ?)", put);
-    });
-    if (m.nextAfter) next[m.bucket] = m.nextAfter;
+        if (put.length) await db.batch("INSERT OR REPLACE INTO kilter_rows (bucket, object_type, object_id, data) VALUES (?, ?, ?, ?)", put);
+      });
+      if (m.nextAfter) next[m.bucket] = m.nextAfter;
+    }
+  } finally {
+    res.close();
   }
   await setMeta(db, BUCKETS_KEY, JSON.stringify(next));
   return changed;
@@ -75,7 +80,8 @@ async function pullStream(db: Db, access: string, opts: KilterSyncOptions, total
 
 async function loadTables(db: Db): Promise<KilterTables> {
   const out: KilterTables = {};
-  for (const r of await db.all<{ object_type: string; data: string }>("SELECT object_type, data FROM kilter_ps")) (out[r.object_type] ??= []).push(JSON.parse(r.data));
+  // An object can arrive in more than one bucket; it is one row.
+  for (const r of await db.all<{ object_type: string; data: string }>("SELECT object_type, data FROM kilter_rows GROUP BY object_type, object_id")) (out[r.object_type] ??= []).push(JSON.parse(r.data));
   return out;
 }
 

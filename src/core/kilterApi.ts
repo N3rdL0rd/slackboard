@@ -234,52 +234,73 @@ interface WireLine {
   checkpoint_complete?: unknown;
 }
 
-/** Splits an NDJSON body into messages and stops at the first checkpoint_complete (the service keeps the connection open after it). */
-export async function* readSyncStream(res: Response): AsyncGenerator<StreamMessage> {
-  if (!res.body) throw new SyncError("The sync service sent no stream");
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buf = "";
-  try {
+/**
+ * An open sync response: its status, its body as pieces of text as they arrive, and a way to hang up. The service keeps the
+ * connection open after the last checkpoint, so the reader must be able to stop on its own.
+ */
+export interface SyncResponse {
+  status: number;
+  chunks: AsyncIterable<string>;
+  close: () => void;
+}
+export type SyncTransport = (url: string, init: { headers: Record<string, string>; body: string }) => Promise<SyncResponse>;
+
+/** A transport over `fetch` with a streaming body (Node, and anywhere `fetch` streams). The phone uses XMLHttpRequest instead (state/kilterStream.ts). */
+export const fetchTransport = (fetchImpl: typeof fetch = fetch): SyncTransport => async (url, init) => {
+  const res = await fetchImpl(url, { method: "POST", credentials: "omit", headers: init.headers, body: init.body });
+  const reader = res.body?.getReader();
+  async function* chunks() {
+    if (!reader) throw new SyncError("The sync service sent no stream");
+    const decoder = new TextDecoder();
     for (;;) {
       const { value, done } = await reader.read();
-      if (value) buf += decoder.decode(value, { stream: true });
-      let nl: number;
-      while ((nl = buf.indexOf("\n")) >= 0) {
-        const line = buf.slice(0, nl).trim();
-        buf = buf.slice(nl + 1);
-        if (!line) continue;
-        const m = JSON.parse(line) as WireLine;
-        if (m.checkpoint) yield { kind: "checkpoint", lastOp: String(m.checkpoint.last_op_id), buckets: (m.checkpoint.buckets ?? []).map((b) => ({ name: String(b.bucket), count: Number(b.count ?? 0) })) };
-        else if (m.data) yield { kind: "data", bucket: String(m.data.bucket), ops: m.data.data ?? [], nextAfter: String(m.data.next_after ?? "") };
-        else if (m.checkpoint_complete) {
-          yield { kind: "complete" };
-          return;
-        }
-      }
-      if (done) throw new SyncError("The sync stream ended before it was complete");
+      if (value) yield decoder.decode(value, { stream: true });
+      if (done) return;
     }
-  } finally {
-    await reader.cancel().catch(() => undefined);
   }
+  return { status: res.status, chunks: chunks(), close: () => void reader?.cancel().catch(() => undefined) };
+};
+
+/** Splits the body into lines and yields each message, stopping at the first checkpoint_complete. */
+export async function* readSyncStream(chunks: AsyncIterable<string>): AsyncGenerator<StreamMessage> {
+  let buf = "";
+  for await (const piece of chunks) {
+    buf += piece;
+    let nl: number;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line) continue;
+      const m = JSON.parse(line) as WireLine;
+      if (m.checkpoint) yield { kind: "checkpoint", lastOp: String(m.checkpoint.last_op_id), buckets: (m.checkpoint.buckets ?? []).map((b) => ({ name: String(b.bucket), count: Number(b.count ?? 0) })) };
+      else if (m.data) yield { kind: "data", bucket: String(m.data.bucket), ops: m.data.data ?? [], nextAfter: String(m.data.next_after ?? "") };
+      else if (m.checkpoint_complete) {
+        yield { kind: "complete" };
+        return;
+      }
+    }
+  }
+  throw new SyncError("The sync stream ended before it was complete");
 }
 
 /** Opens the sync stream, asking only for what is newer than the last operation held for each bucket. */
-export async function openSyncStream(access: string, after: Record<string, string>, clientId: string, signal?: AbortSignal, fetchImpl: typeof fetch = fetch): Promise<Response> {
-  let res: Response;
+export async function openSyncStream(access: string, after: Record<string, string>, clientId: string, transport: SyncTransport = fetchTransport()): Promise<SyncResponse> {
+  let res: SyncResponse;
   try {
-    res = await fetchImpl(`${KILTER_SYNC}/sync/stream`, {
-      method: "POST",
-      credentials: "omit",
-      signal,
+    res = await transport(`${KILTER_SYNC}/sync/stream`, {
       headers: headers({ Authorization: `Bearer ${access}`, "Content-Type": "application/json", Accept: "application/x-ndjson" }),
       body: JSON.stringify({ buckets: Object.entries(after).map(([name, a]) => ({ name, after: a })), include_checksum: true, raw_data: false, client_id: clientId, parameters: {} }),
     });
   } catch (e) {
-    if (signal?.aborted) throw e;
     throw new SyncError(`Network error: ${(e as Error).message}`);
   }
-  if (res.status === 401 || res.status === 403) throw new SyncError("Session expired", 401);
-  if (!res.ok) throw new SyncError(`Kilter sync failed (${res.status})`, res.status);
+  if (res.status === 401 || res.status === 403) {
+    res.close();
+    throw new SyncError("Session expired", 401);
+  }
+  if (res.status < 200 || res.status >= 300) {
+    res.close();
+    throw new SyncError(`Kilter sync failed (${res.status})`, res.status);
+  }
   return res;
 }
