@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { deleteSendReq, encodeForm, get, sendReq, serverTime, signIn, submit, tagReq, USER_AGENT, wallReq } from "./api";
 
 const res = (status: number, body: unknown = {}) => async () => new Response(JSON.stringify(body), { status }) as Response;
@@ -55,5 +55,14 @@ describe("api", () => {
 
   it("formats server timestamps in local time with microsecond padding", () => {
     expect(serverTime(new Date(2026, 0, 2, 3, 4, 5, 6))).toBe("2026-01-02 03:04:05.006000");
+  });
+});
+
+describe("submit for a Kilter session", () => {
+  it("sends nothing and leaves the change queued", async () => {
+    const f = vi.fn();
+    const res = await submit({ token: "r", userId: 1, provider: "kilter" }, { path: "/ascents/save", fields: { uuid: "x" } }, f as never);
+    expect(res).toEqual({ status: "retry" });
+    expect(f).not.toHaveBeenCalled();
   });
 });

@@ -94,8 +94,14 @@ export type SubmitResult =
   /** The server understood and said no (validation, permission, gone): trying again won't help. */
   | { status: "rejected"; code: number; errors?: Record<string, string[]> };
 
-/** Sends a request and classifies the outcome. Never throws. */
+/**
+ * Sends a request and classifies the outcome. Never throws.
+ *
+ * These requests are Aurora's form posts. The Kilter service takes different calls whose bodies have not been checked against
+ * its app yet (docs/KILTER_PROVIDER.md), so a Kilter session keeps its changes queued instead of sending the wrong thing.
+ */
 export async function submit(session: Session, req: Req, fetchImpl: typeof fetch = fetch, host = hostOf(session)): Promise<SubmitResult> {
+  if (getProvider(session.provider).backend === "kilter") return { status: "retry" };
   let res: Response;
   try {
     res = await fetchImpl(`${host}${req.path}`, {

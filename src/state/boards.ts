@@ -2,6 +2,7 @@ import { deleteWallReq, submit, wallReq, type SaveWallInput } from "../core/api"
 import * as Location from "expo-location";
 import { withTimeout } from "../core/timeout";
 import { applySync } from "../core/sync";
+import { deleteKilterWall, saveKilterWall } from "../core/kilterBoards";
 import { getDb } from "../data/sqlite";
 import { refreshUserData } from "./outbox";
 import { getProvider } from "../providers";
@@ -9,6 +10,7 @@ import { useData } from "./data";
 import { removeMoonBoard, renameMoonBoard } from "./moonboard";
 import { sessionFor } from "./session";
 import { useStore } from "./store";
+import { useSync } from "./sync";
 import { placeNewBoard } from "./spaces";
 
 export type BoardResult = { ok: true; uuid: string } | { ok: false; message: string };
@@ -26,6 +28,19 @@ async function send(req: ReturnType<typeof wallReq>): Promise<BoardResult & { bo
   await refreshUserData();
   const uuid = (res.body.walls as { uuid: string }[] | undefined)?.[0]?.uuid ?? "";
   return { ok: true, uuid, body: res.body };
+}
+
+const isKilter = (provider: string | undefined): boolean => getProvider(provider).backend === "kilter";
+
+/**
+ * A Kilter board is kept on the phone (the service's own board calls are not known yet, see docs/KILTER_PROVIDER.md). Saving one
+ * starts a sync so the climbs of its layout are fetched.
+ */
+async function saveKilter(provider: string, input: SaveWallInput): Promise<BoardResult> {
+  const uuid = await saveKilterWall(await getDb(provider), input);
+  await refreshUserData();
+  void useSync.getState().syncNow(provider);
+  return { ok: true, uuid };
 }
 
 const isLocalBoard = (uuid: string): boolean => getProvider(useData.getState().boards.find((b) => b.id === uuid)?.spec.provider).kind === "local";
@@ -48,7 +63,7 @@ export async function homeLocation(): Promise<{ lat: number; lon: number } | nul
 export async function createBoard(input: SaveWallInput, place?: { gymName: string; lat: number; lon: number }): Promise<BoardResult> {
   const s = sessionFor();
   if (!s) return { ok: false, message: "Sign in again to continue." };
-  const out = await send(wallReq(s, input));
+  const out = isKilter(s.provider) ? await saveKilter(s.provider!, input) : await send(wallReq(s, input));
   if (out.ok) {
     const location = place ? { lat: place.lat, lon: place.lon } : await homeLocation();
     await placeNewBoard(out.uuid, { gymName: place?.gymName ?? null, location });
@@ -63,12 +78,19 @@ export async function updateBoard(uuid: string, input: SaveWallInput): Promise<B
   if (isLocalBoard(uuid)) { await renameMoonBoard(uuid, input.name); return { ok: true, uuid }; }
   const s = sessionFor();
   if (!s) return { ok: false, message: "Sign in again to continue." };
-  const out = await send(wallReq(s, { ...input, uuid }));
+  const out = isKilter(s.provider) ? await saveKilter(s.provider!, { ...input, uuid }) : await send(wallReq(s, { ...input, uuid }));
   return out.ok ? { ok: true, uuid: out.uuid || uuid } : out;
 }
 
 export async function removeBoard(uuid: string): Promise<BoardResult> {
   if (isLocalBoard(uuid)) { await removeMoonBoard(uuid); return { ok: true, uuid }; }
+  const s = sessionFor();
+  if (isKilter(s?.provider)) {
+    await deleteKilterWall(await getDb(s!.provider), uuid);
+    await refreshUserData();
+    if (useStore.getState().boardId === uuid) useStore.getState().setBoard("");
+    return { ok: true, uuid };
+  }
   const out = await send(deleteWallReq(uuid));
   if (out.ok) {
     const { boardId, setBoard } = useStore.getState();

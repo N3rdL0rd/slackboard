@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { get } from "../core/api";
+import { kilterGymProfile, kilterGyms } from "../core/kilterBoards";
+import { getProvider } from "../providers";
 import { alreadyHave, boardNameFor, formatDistance, nearest, parseGymProfile, parseGyms, searchGyms, wallInputFor, type Gym, type GymProfile, type GymWall } from "../core/gyms";
 import * as repo from "../core/repo";
 import { getDb } from "../data/sqlite";
@@ -46,6 +48,15 @@ export default function FindGym() {
 
   useEffect(() => {
     if (gyms || !session) return;
+    if (getProvider(session.provider).backend === "kilter") {
+      // Kilter's gyms and their boards arrive with the first sync and are read from the phone.
+      void getDb(session.provider).then(kilterGyms).then((list) => {
+        if (!list.length) { setLoadError(true); return; }
+        cachedGyms.set(providerId ?? "", list);
+        setGyms(list);
+      });
+      return;
+    }
     void get(session, "/pins?gyms=1").then((json) => {
       const list = json ? parseGyms(json) : [];
       if (!list.length) { setLoadError(true); return; }
@@ -68,6 +79,10 @@ export default function FindGym() {
     setError("");
     if (recenter) setFocus({ lat: g.latitude, lon: g.longitude, zoom: 14, nonce: Date.now() });
     if (!session) return;
+    if (getProvider(session.provider).backend === "kilter") {
+      void getDb(session.provider).then((db) => kilterGymProfile(db, g)).then(setProfile);
+      return;
+    }
     void get(session, `/users/${g.id}`).then((json) => setProfile(json ? parseGymProfile(json) : null));
   };
 
