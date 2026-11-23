@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS circuits_climbs (circuit_uuid TEXT NOT NULL, climb_uu
 CREATE TABLE IF NOT EXISTS kilter_ps (object_type TEXT NOT NULL, object_id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (object_type, object_id));
 -- Kilter only: the service's ids are case-sensitive and the app upper-cases ids, so the spelling a climb arrived with is kept (when it differs).
 CREATE TABLE IF NOT EXISTS kilter_climb_ids (uuid TEXT PRIMARY KEY, raw TEXT NOT NULL);
+-- Kilter only: when a climb's stats were last asked for, so a climb with none is not asked about again at once.
+CREATE TABLE IF NOT EXISTS kilter_stat_checks (uuid TEXT PRIMARY KEY, checked_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS kilter_seen (layout_id INTEGER NOT NULL, uuid TEXT NOT NULL, PRIMARY KEY (layout_id, uuid));
 CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, req TEXT NOT NULL, label TEXT NOT NULL, created_at TEXT NOT NULL);
 `;

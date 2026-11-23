@@ -240,6 +240,22 @@ export async function fetchStats(db: Db, access: string, uuids: string[], f: typ
   return stored;
 }
 
+/** A climb's stats are asked for again after this long. */
+export const STAT_RECHECK_MS = 24 * 3_600_000;
+
+/**
+ * Fetches one climb's stats when they have not been asked for lately (the climb screen calls this). Returns true when it stored any,
+ * so the caller reloads.
+ */
+export async function refreshClimbStats(db: Db, access: string, uuid: string, f: typeof fetch = fetch, now = Date.now()): Promise<boolean> {
+  const id = uuid.toUpperCase();
+  const last = (await db.all<{ checked_at: number }>("SELECT checked_at FROM kilter_stat_checks WHERE uuid = ?", [id]))[0]?.checked_at;
+  if (last !== undefined && now - last < STAT_RECHECK_MS) return false;
+  const stored = await fetchStats(db, access, [id], f);
+  await db.run("INSERT OR REPLACE INTO kilter_stat_checks (uuid, checked_at) VALUES (?, ?)", [id, now]);
+  return stored > 0;
+}
+
 /** The curated climbs' stats come in one response; fetched on the first sync and then weekly. */
 async function pullCurated(db: Db, access: string, f: typeof fetch, totals: Record<string, number>): Promise<void> {
   const at = Number(await getMeta(db, "kilter_curated_at")) || 0;

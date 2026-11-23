@@ -20,6 +20,8 @@ import { grades } from "../../data/grades";
 import { getDb } from "../../data/sqlite";
 import { LOCAL_SETTER } from "../../core/moonLocal";
 import { useData } from "../../state/data";
+import { activeProviderId } from "../../state/active";
+import { refreshKilterStats } from "../../state/kilterStats";
 import { useClimbTimer } from "../../state/climbTimer";
 import { useRemote } from "../../state/remote";
 import { CLIMB_TIMER_STEPS, climbFace, timerStepLabel } from "../../core/remote";
@@ -510,7 +512,10 @@ function useAngleStats(uuid: string): Record<number, AngleStat> {
   const version = useData((d) => d.logbook.length);
   useEffect(() => {
     let live = true;
-    void getDb().then((db) => repo.climbStatsAllAngles(db, uuid)).then((r) => { if (live) setGot({ uuid, byAngle: r }); });
+    const load = () => getDb().then((db) => repo.climbStatsAllAngles(db, uuid)).then((r) => { if (live) setGot({ uuid, byAngle: r }); });
+    void load();
+    // Kilter only has per-climb stats: fetch this climb's, then show them.
+    void refreshKilterStats(activeProviderId(), uuid).then((fresh) => { if (fresh && live) void load(); });
     return () => { live = false; };
   }, [uuid, version]);
   return got?.uuid === uuid ? got.byAngle : NO_STATS;

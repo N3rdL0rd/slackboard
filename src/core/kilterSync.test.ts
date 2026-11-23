@@ -218,3 +218,23 @@ describe("syncKilter", () => {
     expect(await db.all("SELECT id FROM placements WHERE id = 3407")).toHaveLength(1);
   });
 });
+
+describe("refreshClimbStats", () => {
+  it("fetches a climb's stats once a day, remembering a climb that has none", async () => {
+    const { refreshClimbStats, STAT_RECHECK_MS } = await import("./kilterSync");
+    const stat = { climbUuid: "abc", angle: 40, ascentCount: 1, currentDifficultyId: 15, difficultyAverage: 15, qualityAverage: 2 };
+    const s = service({ all: () => [], stats: { abc: [stat] } });
+    const asked = () => s.log.filter((l) => l.url.includes("/climb-stat/")).length;
+    expect(await refreshClimbStats(db, "tok", "ABC", s.f, 1000)).toBe(true);
+    expect(await db.all("SELECT display_difficulty FROM climb_stats WHERE climb_uuid = 'ABC'")).toEqual([{ display_difficulty: 15 }]);
+    const first = asked();
+    expect(await refreshClimbStats(db, "tok", "ABC", s.f, 2000)).toBe(false);
+    expect(asked()).toBe(first);
+    // A climb nobody has logged has no stats: it is asked about under every spelling once, then left alone for a day.
+    expect(await refreshClimbStats(db, "tok", "NONE", s.f, 3000)).toBe(false);
+    const afterNone = asked();
+    expect(await refreshClimbStats(db, "tok", "NONE", s.f, 4000)).toBe(false);
+    expect(asked()).toBe(afterNone);
+    expect(await refreshClimbStats(db, "tok", "ABC", s.f, 1000 + STAT_RECHECK_MS + 1)).toBe(true);
+  });
+});
