@@ -39,6 +39,9 @@ CREATE TABLE IF NOT EXISTS circuits (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, 
 CREATE TABLE IF NOT EXISTS circuits_climbs (circuit_uuid TEXT NOT NULL, climb_uuid TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY (circuit_uuid, climb_uuid));
 -- Changes made on this device that the server has not accepted yet, sent in order (see outbox.ts). Added without a
 -- schema bump: IF NOT EXISTS creates it on existing installs without dropping the synced data.
+-- Kilter only: the sync stream's rows as received (re-mapped into the tables above when they change), and the climbs a full pass has met.
+CREATE TABLE IF NOT EXISTS kilter_ps (object_type TEXT NOT NULL, object_id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (object_type, object_id));
+CREATE TABLE IF NOT EXISTS kilter_seen (layout_id INTEGER NOT NULL, uuid TEXT NOT NULL, PRIMARY KEY (layout_id, uuid));
 CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, req TEXT NOT NULL, label TEXT NOT NULL, created_at TEXT NOT NULL);
 `;
 

@@ -6,7 +6,7 @@ Kilter left Aurora in March 2026. The new Kilter app (Flutter) talks to its own 
 
 - **Another client of the same servers.** Slackboard does what the official app does, no more: same sign-in, same sync, same social features, same limits. It does not scrape: the full climb download happens once per install, then only the tail is fetched, and responses are cached.
 - **Bring your own account.** No credentials in the repo, fixtures, tests or build. The password is sent to Kilter's identity server once and never stored; only the refresh token is kept, in the platform keystore (as the other providers' tokens are).
-- **Honest identification.** Requests send the Slackboard user agent (`USER_AGENT` in `core/api.ts`).
+- **Identify as the app.** Kilter tells its app and its admin portal apart partly by user agent, and Slackboard is an app client, so Kilter requests send the official app's user agent (one constant, `KILTER_USER_AGENT`), never an admin one and never a browser's. The exact string is not known yet: it has to be captured from the official app's own traffic, and until then the constant is a placeholder. Slackboard never calls `/api/admin/*`.
 - **Same account, same data.** Logs, ratings, circuits and follows written here must show up in the official app and the other way round. Nothing is kept only locally unless it is a Slackboard-only feature.
 - **Fast because local.** Climbs, stats and reference data live in the provider's own SQLite file and every list, filter and search runs there.
 
