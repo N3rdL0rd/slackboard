@@ -86,7 +86,7 @@ describe("kilter mapping", () => {
 });
 
 /** A fake service: the identity server, the portal's climb paging and the sync stream. */
-function service(opts: { all: () => KilterClimb[]; ps?: () => { bucket: string; next: string; ops: unknown[] }[]; logs?: () => unknown[]; stats?: Record<string, unknown[]>; curated?: unknown[]; actions?: unknown[] }) {
+function service(opts: { all: () => KilterClimb[]; ps?: () => { bucket: string; next: string; ops: unknown[] }[]; logs?: () => unknown[]; stats?: Record<string, unknown[]>; layoutStats?: Record<string, unknown[]>; curated?: unknown[]; actions?: unknown[] }) {
   const log: { url: string; body?: Record<string, unknown> }[] = [];
   const f = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -99,6 +99,7 @@ function service(opts: { all: () => KilterClimb[]; ps?: () => { bucket: string; 
     if (url.endsWith("/api/logs")) return Response.json(opts.logs?.() ?? []);
     if (url.endsWith("/climbs/customactions")) return Response.json(opts.actions ?? []);
     if (url.endsWith("/climbs/curated")) return Response.json({ climbs: [], climbStats: opts.curated ?? [] });
+    if (url.includes("/climb-stat/all/")) return Response.json(opts.layoutStats?.[decodeURIComponent(url.split("/climb-stat/all/")[1])] ?? []);
     if (url.includes("/climb-stat/")) return Response.json(opts.stats?.[decodeURIComponent(url.split("/climb-stat/")[1])] ?? []);
     if (url.endsWith("/count")) return Response.json(opts.all().length);
     if (url.includes("/climbdetails/")) return Response.json(opts.all().slice(Number(body.offset), Number(body.offset) + Number(body.limit)));
@@ -206,6 +207,18 @@ describe("syncKilter", () => {
     logs = [log("l1", "ABCDEF0123456789ABCDEF0123456789", true)];
     await syncKilter(db, { ...session, token: "refresh-sync-6" }, { fetch: s.f });
     expect(await db.all("SELECT uuid FROM bids")).toHaveLength(0);
+  });
+
+  it("fetches a whole layout's stats once a week so every Kilter climb has a grade", async () => {
+    const all = [climb(1), climb(2)];
+    const stat = (uuid: string) => ({ climbUuid: uuid, angle: 40, ascentCount: 4, currentDifficultyId: 17, difficultyAverage: 16.5, qualityAverage: 2.5, officialKilterDifficulty: 18, faUsername: "fa", faAt: "2020-01-02T03:04:05Z" });
+    const s = service({ all: () => all, ps: () => streamOps(tables()), layoutStats: { "10": [stat("c0001"), stat("c0002")] } });
+    await syncKilter(db, { ...session, token: "refresh-sync-8" }, { fetch: s.f });
+    expect(await db.all("SELECT COUNT(*) AS n FROM climb_stats")).toEqual([{ n: 2 }]);
+    expect(s.log.some((l) => l.url.endsWith("/climb-stat/all/10"))).toBe(true);
+    s.log.length = 0;
+    await syncKilter(db, { ...session, token: "refresh-sync-8" }, { fetch: s.f });
+    expect(s.log.some((l) => l.url.includes("/climb-stat/all/"))).toBe(false);
   });
 
   it("removes climbs the service says were deleted and hides ones taken back to draft", async () => {

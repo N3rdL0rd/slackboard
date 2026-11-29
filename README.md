@@ -3,15 +3,15 @@
 **Less tension. More sending.**
 
 An open-source climbing logbook and board companion for [Aurora-platform](docs/ARCHITECTURE.md#providers) training boards
-(Tension, Decoy, Grasshopper) and MoonBoard. It keeps your climbs on your phone, works offline, lights up boards over Bluetooth,
-and tracks climbs that never touch a board.
+(Tension, Decoy, Grasshopper, So iLL, Touchstone and Aurora Board), Kilter and MoonBoard. It keeps your climbs on your phone,
+works offline, lights up boards over Bluetooth, and tracks climbs that never touch a board.
 
 > Slackboard is an independent project. It is not affiliated with, endorsed by, or sponsored by Tension Climbing, Aurora Climbing,
-> Moon Climbing, or any other board maker. Product and brand names belong to their owners and are used only to say what the app works with.
+> Kilter Grips, Moon Climbing, or any other board maker. Product and brand names belong to their owners and are used only to say what the app works with.
 
 ## What it does
 
-**One logbook for every board.** Tension, Decoy, Grasshopper and MoonBoard sit side by side in one app. Grades from every board are
+**One logbook for every board.** Tension, Decoy, Grasshopper, So iLL, Touchstone, Aurora Board, Kilter and MoonBoard sit side by side in one app. Grades from every board are
 mapped onto one scale, so your stats, working grade and suggestions add up across boards; circuits can hold climbs from any board;
 and boards at the same place group together so switching at the gym is one tap. Each brand keeps its own account, and the
 combining happens on your phone.
@@ -76,9 +76,9 @@ combining happens on your phone.
 | Board | Status |
 |---|---|
 | Tension Board (1 and 2) | Full: sign in, sync, browse, log, set climbs, circuits, social |
-| Decoy, Grasshopper | Same platform and endpoints as Tension, checked against their apps; account flows are not verified with real accounts |
+| Decoy, Grasshopper, So iLL, Touchstone, Aurora Board | Same platform and endpoints as Tension, checked against their apps; account flows are not verified with real accounts |
+| Kilter | Sign in, sync, browse, stats and log on the phone. Writing logs, likes and blocks back to Kilter is not built yet, so they stay on this phone. Bluetooth uses the Aurora packets with two LEDs per hold, not yet tried on the new firmware |
 | MoonBoard | Local only: no account. Problems come from public problem dumps; logging works on the phone and Bluetooth lighting is confirmed on a 2016 MoonBoard |
-| Kilter | Not supported: its current app uses a different platform and sign-in |
 
 ## Your data
 
@@ -93,8 +93,10 @@ See [PRIVACY.md](PRIVACY.md) for what stays on your phone and what is sent where
 
 ## Known limitations
 
-- Bluetooth lighting has been used on a Tension Board 2 and a 2016 MoonBoard. Decoy and Grasshopper use the same protocol but have not been
-  tried on hardware. A fake controller for testing is in `scripts/fake-board.py`.
+- Kilter write-back is not built: logs, likes and blocks made in Slackboard stay on the phone and do not appear in the Kilter app.
+  Kilter's write request bodies have not been captured; the read, sync, stats and local logbook paths are built.
+- Bluetooth lighting has been used on a Tension Board 2 and a 2016 MoonBoard. Decoy, Grasshopper, So iLL, Touchstone, Aurora Board
+  and Kilter use the same protocol but have not been tried on hardware. A fake controller for testing is in `scripts/fake-board.py`.
 - iOS background tasks are opportunistic, so background sync on iOS runs when the system allows it.
 - Real-world behaviour of the Aurora-platform service is inferred from the official app and live checks, so it can change without notice.
 

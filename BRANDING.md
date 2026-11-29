@@ -2,12 +2,12 @@
 
 ## Name
 
-**Slackboard**: an open-source alternate client for Tension Board.
+**Slackboard**: an open-source alternate client for climbing training boards.
 
 - Stylized lowercase in repos, packages, and CLI: `slackboard`
 - Title case in prose: Slackboard
 - Pun: *slack* is the opposite of *tension*. *Slackboard* also sounds like *blackboard*, which fits a board covered in chalk-style problems.
-- Not affiliated with or endorsed by Tension Board. Do not use "Tension" in the name or logo.
+- Not affiliated with or endorsed by any board maker. Do not use a board maker's name or logo in the app's name or logo.
 
 ## Tagline
 

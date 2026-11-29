@@ -62,13 +62,18 @@ The local user id is 1: the account id is a UUID and the local file is already p
 
 ## Writes (not built)
 
+Until the bodies are captured, Slackboard saves Kilter sends, attempts, likes and blocks in the phone's local logbook (`l_local_logs`
+and the provider's `tags` table) instead of an outbox that would retry forever. They do not appear in the Kilter app. A log made
+on this phone can be edited or deleted here; a log that came from Kilter cannot yet.
+
 Write calls take JSON that maps onto Java classes (`com.climbalong.kilterboardmicroservice.domain.*`: `Log`, `ClimbRating`, `Climb`, `Circuit`, `CircuitClimb`, `UserFollower`, `UserBlockedClimb`, `ReportClimb`, `Wall`, `RecentlyDisplayedClimb`, `UserSettings`). Seen on 2026-11-23: `POST /v2/logs` and `/v2/climb-rating` check that the body's `userUuid` is the caller ("Trying to add log for another user", 401); `POST /v2/logs/bulk` takes an array (an empty one answers 204); climbs are created with `POST /climbs/create-climb/transaction` (a `Transaction` holding a climb); circuits with `POST /circuits` (an "invalid playlist payload" check) and `POST /circuit-climbs`; follows with `POST /followers/user`; blocking with `POST /users/block-climb`; reports with `POST /report-climb`. A well-formed `Log` for a real climb answered 500 with an empty body from an account that had signed in but never opened the official app (`GET /users/user-settings` says "Unable to find a user connected to the ID"), so an account probably has to be set up by the official app first. The field names are not yet confirmed, and a request body that is wrong in a way the server accepts can change a real account, so these are built only against a captured request from the official app.
 
 ## Open items
 
-- Writes: capture the official app's requests, then build them behind `submit` (Kilter changes are queued, not sent, until then).
+- Writes: capture the official app's requests, then build them behind `submit`. Until then Kilter logs, likes and blocks stay in the phone's local logbook.
 - The app's user agent (`KILTER_USER_AGENT` is a placeholder).
 - Images: `GET /api/image/{path}` is the route (it answers "Image not found" anonymously); which path and whether a token is needed is not known, so board pictures are unchecked.
 - Whether the new controllers use Aurora's Bluetooth packets is unverified.
-- Stats at scale: no bulk call was found (probed routes and filters on 2026-11-23); stats load when a climb opens.
+- Stats at scale: `GET /api/climb-stat/all/{productLayoutUuid}` returns every stat row for a layout in one public response (tens
+  of MB). Slackboard fetches it on the first sync and weekly, so climbs have grades without opening each one.
 - The board list: the service's own list of a user's boards is not known, so boards are kept on the phone.

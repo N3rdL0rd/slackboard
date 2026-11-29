@@ -60,8 +60,8 @@ Everything on the phone, in one file, which **Restore** can read back.
 
 ### What restoring brings back
 
-Data that a service holds comes back by signing in and syncing: board sends, likes, blocks and published circuits on Tension, Decoy
-and Grasshopper. A restore brings back only what exists on the phone alone:
+Data that a service holds comes back by signing in and syncing: board sends, likes, blocks and published circuits on Tension, Decoy,
+Grasshopper, So iLL, Touchstone and Aurora Board. A restore brings back only what exists on the phone alone:
 
 - off-board climbs
 - roped climbs

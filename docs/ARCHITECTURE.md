@@ -33,9 +33,9 @@ The only place that touches the database engine. `sqlite.ts` opens one database 
 ### `src/providers/`
 
 A `Provider` describes one service: its host and image host, how its boards advertise over Bluetooth, which features it supports,
-and how its grades map to the shared scale. `tension.ts`, `decoy.ts` and `grasshopper.ts` are small wrappers over the shared
-Aurora implementation (`aurora.ts`); `moonboard.ts` is a local-only provider with no server. Adding another Aurora-platform brand
-is one new file and one line in `index.ts`.
+and how its grades map to the shared scale. `tension.ts`, `decoy.ts`, `grasshopper.ts`, `soill.ts`, `touchstone.ts` and
+`auroraBoard.ts` are small wrappers over the shared Aurora implementation (`aurora.ts`); `kilter.ts` is the newer Kilter service;
+`moonboard.ts` is a local-only provider with no server. Adding another Aurora-platform brand is one new file and one line in `index.ts`.
 
 ### `src/state/`
 

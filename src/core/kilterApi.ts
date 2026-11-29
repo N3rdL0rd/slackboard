@@ -185,6 +185,13 @@ export interface KilterStat {
 /** Per-angle stats of one climb. */
 export const kilterClimbStats = (access: string, climbUuid: string, f?: typeof fetch) => portal<KilterStat[]>(access, `/climb-stat/${encodeURIComponent(climbUuid)}`, {}, f);
 
+/**
+ * Every stat row for one product layout, in one response (tens of MB for the biggest layouts). Public, like the climb
+ * endpoint: it answers without a token, so this also works while a session is being refreshed.
+ */
+export const kilterLayoutStats = (access: string, layoutUuid: string, f?: typeof fetch) =>
+  portal<KilterStat[]>(access, `/climb-stat/all/${encodeURIComponent(layoutUuid)}`, {}, f);
+
 export interface KilterLog {
   logUuid: string;
   climbUuid: string;

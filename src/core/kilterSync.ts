@@ -6,7 +6,7 @@
  */
 import type { Db } from "./db";
 import {
-  kilterAccess, kilterClimbActions, kilterClimbCount, kilterClimbPage, kilterClimbStats, kilterCuratedStats, kilterLogs, fetchTransport, openSyncStream, readSyncStream, type KilterStat, type KilterTokens, type SyncTransport,
+  kilterAccess, kilterClimbActions, kilterClimbCount, kilterClimbPage, kilterClimbStats, kilterCuratedStats, kilterLayoutStats, kilterLogs, fetchTransport, openSyncStream, readSyncStream, type KilterStat, type KilterTokens, type SyncTransport,
 } from "./kilterApi";
 import { KILTER_LOCAL_USER, hashId, intId, mapClimbs, mapLogs, mapReference, mapStats, serverStamp, type KilterTables } from "./kilterMap";
 import { applySync, getMeta, setMeta, SyncError, type SyncOptions, type SyncProgress } from "./sync";
@@ -235,9 +235,42 @@ async function pullClimbs(db: Db, access: string, t: Target, opts: KilterSyncOpt
 
 const STAT_COLS = "climb_uuid, angle, display_difficulty, benchmark_difficulty, ascensionist_count, difficulty_average, quality_average, fa_username, fa_at";
 
+/** A layout's whole stat table can be 100k rows, so writes go in chunks rather than one statement. */
+const STAT_BATCH = 5000;
+
 async function storeStats(db: Db, list: KilterStat[]): Promise<void> {
   const rows = mapStats(list);
-  if (rows.length) await db.batch(`INSERT OR REPLACE INTO climb_stats (${STAT_COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, rows.map((r) => [r.climb_uuid, r.angle, r.display_difficulty, r.benchmark_difficulty, r.ascensionist_count, r.difficulty_average, r.quality_average, r.fa_username, r.fa_at]));
+  for (let i = 0; i < rows.length; i += STAT_BATCH) {
+    const chunk = rows.slice(i, i + STAT_BATCH);
+    await db.batch(`INSERT OR REPLACE INTO climb_stats (${STAT_COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, chunk.map((r) => [r.climb_uuid, r.angle, r.display_difficulty, r.benchmark_difficulty, r.ascensionist_count, r.difficulty_average, r.quality_average, r.fa_username, r.fa_at]));
+  }
+}
+
+/** The service's raw layout ids by the numeric id the app stores, from the reference rows the stream already kept. */
+async function layoutRawIds(db: Db): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
+  for (const r of await db.all<{ data: string }>("SELECT data FROM kilter_rows WHERE object_type = 'product_layouts' GROUP BY object_id")) {
+    const row = JSON.parse(r.data) as Record<string, unknown>;
+    const raw = String(row.product_layout_uuid ?? "");
+    if (raw) out.set(intId(raw), raw);
+  }
+  return out;
+}
+
+/** Every layout's stats are fetched again after this long: a climb's grade changes slowly, and the response is large. */
+export const LAYOUT_STATS_EVERY_MS = 7 * 86_400_000;
+
+/**
+ * Fills `climb_stats` for a whole layout in one request. Without this, only the curated, logged and opened climbs have a grade,
+ * so the rest of a Kilter board looks like ungraded projects in the lists, filters and suggestions.
+ */
+async function pullLayoutStats(db: Db, access: string, layoutId: string, f: typeof fetch, totals: Record<string, number>, now = Date.now()): Promise<void> {
+  const key = `kilter_layout_stats_at:${layoutId}`;
+  if (now - (Number(await getMeta(db, key)) || 0) < LAYOUT_STATS_EVERY_MS) return;
+  const stats = await kilterLayoutStats(access, layoutId, f);
+  await storeStats(db, stats);
+  totals.climb_stats = (totals.climb_stats ?? 0) + stats.length;
+  await setMeta(db, key, String(now));
 }
 
 /** The user's own logs replace the local ones, so a log deleted elsewhere is gone here too. */
@@ -348,8 +381,13 @@ export async function syncKilter(db: Db, session: Session, opts: KilterSyncOptio
     report(true);
     await pullLogs(db, tokens.access, opts.fetch ?? fetch, totals);
     await pullCurated(db, tokens.access, opts.fetch ?? fetch, totals);
+    const rawLayouts = await layoutRawIds(db);
     for (const t of await targets(db)) {
       if (!(await pullClimbs(db, tokens.access, t, opts, deadline, totals, () => { page++; report(true); }))) return { page, totals, more: true };
+      for (const layoutId of t.layouts) {
+        const raw = rawLayouts.get(layoutId);
+        if (raw) await pullLayoutStats(db, tokens.access, raw, opts.fetch ?? fetch, totals);
+      }
     }
     // After the climbs, so a climb the list removes is not put back by a page.
     await pullActions(db, tokens.access, opts.fetch ?? fetch, totals);

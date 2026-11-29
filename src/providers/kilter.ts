@@ -10,8 +10,8 @@ const IDP = "https://idp.kiltergrips.com/realms/kilter/protocol/openid-connect";
  * account's email address. Its difficulty numbers are the Aurora ones, so the shared grade scale applies as it is.
  *
  * Only what the app can do against the new service is switched on; a capability turns on when its requests have been checked
- * against the official app. The Bluetooth packets are Aurora's (the boards are the same hardware) but have not been tried with
- * the new app's firmware.
+ * against the official app. The Bluetooth packets are Aurora's (the boards are the same hardware), with two LEDs per hold as
+ * the Aurora-era app used; they have not been tried with the new app's firmware.
  */
 export const kilter: Provider = {
   id: "kilter",
@@ -31,7 +31,7 @@ export const kilter: Provider = {
     workoutImage: () => "",
   },
   capabilities: { circuits: true, publicCircuits: false, follow: false, leaderboards: false, explore: false, setClimbs: false, workouts: false, logbook: false, litHistory: false },
-  ble: auroraBle("Kilter"),
+  ble: auroraBle("Kilter", 2),
   commonGrade: (d) => grades.toCommon(d),
   fromCommonGrade: (g) => grades.fromCommon(g),
 };

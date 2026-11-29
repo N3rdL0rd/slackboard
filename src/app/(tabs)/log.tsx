@@ -24,7 +24,7 @@ import { entryText } from "../../core/training";
 import type { Units } from "../../core/settings";
 import { activePin, pinProvider } from "../../state/active";
 import { setSequence } from "../../state/sequence";
-import { deleteLogEntry, editLogEntry, logSend } from "../../state/serverSends";
+import { canChangeLog, deleteLogEntry, editLogEntry, logSend } from "../../state/serverSends";
 import { useBoard, useStore } from "../../state/store";
 import { useSpaces } from "../../state/spaces";
 import { commonLabel } from "../../state/stats";
@@ -109,6 +109,12 @@ export default function LogTab() {
 
   const previousProvider = useRef<string | null>(null);
   const del = (e: LogEntry) => { setActions(null); void deleteLogEntry(e); setUndo(e); };
+  // Undo re-logs on the entry's own provider, not whichever board happens to be open now.
+  const restore = (e: LogEntry) => {
+    const before = activePin();
+    pinProvider(e.provider);
+    void logSend({ climbUuid: e.climbUuid, angle: e.angle, isMirror: e.isMirror, bidCount: e.bidCount, comment: e.comment, climbedAt: at(e.climbedAt), ...(e.isSend ? { quality: e.quality, difficulty: e.difficulty } : {}) }).finally(() => pinProvider(before));
+  };
   const closeEditor = () => { pinProvider(previousProvider.current); setEditing(null); };
   const edit = (e: LogEntry) => { setActions(null); setMirror(e.isMirror); previousProvider.current = activePin(); pinProvider(e.provider); setEditing(e); };
   const openEntry = (a: Activity) => {
@@ -186,7 +192,7 @@ export default function LogTab() {
       {undo && (
         <View style={{ position: "absolute", left: 16, right: 16, bottom: 16, backgroundColor: c.raised, borderRadius: r.input, borderWidth: 1, borderColor: c.lineStrong, flexDirection: "row", alignItems: "center", paddingLeft: 16 }}>
           <Text v="bodyStrong" style={{ flex: 1 }}>Entry deleted</Text>
-          <Tap accessibilityRole="button" onPress={() => { void logSend({ climbUuid: undo.climbUuid, angle: undo.angle, isMirror: undo.isMirror, bidCount: undo.bidCount, comment: undo.comment, climbedAt: at(undo.climbedAt), ...(undo.isSend ? { quality: undo.quality, difficulty: undo.difficulty } : {}) }); setUndo(null); }}
+          <Tap accessibilityRole="button" onPress={() => { restore(undo); setUndo(null); }}
             style={{ minHeight: 48, justifyContent: "center", paddingHorizontal: 16 }}>
             <Text v="bodyStrong" style={{ color: c.starOn }}>Undo</Text>
           </Tap>
@@ -199,8 +205,14 @@ export default function LogTab() {
         {actions && (
           <View style={{ gap: 8 }}>
             <Action label="Open climb" onPress={() => { const e = actions; setActions(null); setSequence(null); router.push({ pathname: "/climb/[uuid]", params: { uuid: e.climbUuid, provider: e.provider } }); }} />
-            <Action label="Edit" onPress={() => edit(actions)} />
-            <Action label="Delete" danger onPress={() => del(actions)} />
+            {canChangeLog(actions) ? (
+              <>
+                <Action label="Edit" onPress={() => edit(actions)} />
+                <Action label="Delete" danger onPress={() => del(actions)} />
+              </>
+            ) : (
+              <Text v="secondary">This log came from Kilter. Change or delete it in the Kilter app.</Text>
+            )}
           </View>
         )}
       </Sheet>
