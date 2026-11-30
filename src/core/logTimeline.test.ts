@@ -14,7 +14,7 @@ const gym = (day: string, over: Partial<OutsideLog> = {}): OutsideLog => ({
   climbedAt: `${day} 11:00:00`, ...over,
 });
 const rope = (day: string, over: Partial<RopedLog> = {}): RopedLog => ({
-  id: `r${++n}`, style: "sport", setting: "indoor", name: "", venue: "Adventure Rock", link: "", gradeSystem: "yds", gradeLabel: "5.10c", grade: 13, result: "redpoint", attempts: 1, lengthM: null, pitches: 1, note: "",
+  id: `r${++n}`, style: "sport", setting: "indoor", name: "", venue: "Adventure Rock", link: "", gradeSystem: "yds", gradeLabel: "5.10c", grade: 13, result: "redpoint", attempts: 1, tags: [], lengthM: null, pitches: 1, note: "",
   climbedAt: `${day} 12:00:00`, ...over,
 });
 const labels: CardLabels = { boulder: (g) => `V${Math.floor(g)}`, roped: (g) => `R${g}` };

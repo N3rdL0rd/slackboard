@@ -16,8 +16,8 @@ beforeEach(async () => {
     sets: [{ id: 12, name: "Wood", hsm: 1 }, { id: 13, name: "Plastic", hsm: 2 }, { id: 14, name: "Expansion", hsm: 4 }],
     products_angles: [{ product_id: 5, angle: 20 }, { product_id: 5, angle: 40 }],
     placement_roles: [{ id: 5, product_id: 5, position: 1, name: "start", full_name: "Start", led_color: "00FF00", screen_color: "00DD00" }],
-    // Two mirrored holes (ids 1,2) with LEDs, plus one hole of a set the board doesn't have.
-    holes: [{ id: 1, product_id: 5, name: "a", x: -8, y: 8, mirrored_hole_id: 2 }, { id: 2, product_id: 5, name: "b", x: 8, y: 8, mirrored_hole_id: 1 }, { id: 3, product_id: 5, name: "c", x: 0, y: 20, mirrored_hole_id: 3 }],
+    // Two holes on the same row with LEDs (their mirror is derived per layout), plus one hole of a set the board doesn't have.
+    holes: [{ id: 1, product_id: 5, name: "a", x: -8, y: 8, mirrored_hole_id: null }, { id: 2, product_id: 5, name: "b", x: 8, y: 8, mirrored_hole_id: null }, { id: 3, product_id: 5, name: "c", x: 0, y: 20, mirrored_hole_id: null }],
     leds: [{ id: 1, product_size_id: 6, hole_id: 1, position: 10 }, { id: 2, product_size_id: 6, hole_id: 2, position: 11 }, { id: 3, product_size_id: 6, hole_id: 3, position: 12 }],
     placements: [{ id: 100, layout_id: 10, hole_id: 1, set_id: 12 }, { id: 101, layout_id: 10, hole_id: 2, set_id: 12 }, { id: 102, layout_id: 10, hole_id: 3, set_id: 14 }],
     product_sizes_layouts_sets: [{ id: 1, product_size_id: 6, layout_id: 10, set_id: 12, image_filename: "a/1.png", is_listed: true }, { id: 2, product_size_id: 6, layout_id: 10, set_id: 14, image_filename: "a/2.png", is_listed: true }],

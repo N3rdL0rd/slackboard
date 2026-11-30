@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { get } from "../core/api";
 import { kilterGymProfile, kilterGyms } from "../core/kilterBoards";
 import { getProvider } from "../providers";
+import { setLabel } from "../core/boards";
 import { alreadyHave, boardNameFor, formatDistance, nearest, parseGymProfile, parseGyms, searchGyms, wallInputFor, type Gym, type GymProfile, type GymWall } from "../core/gyms";
 import * as repo from "../core/repo";
 import { getDb } from "../data/sqlite";
@@ -200,7 +201,7 @@ function WallOption({ wall, gym, owned, adding, disabled, onAdd, providerOf }: {
     void getDb(providerOf).then(async (db) => {
       const spec = await repo.boardSpecFor(db, { layout_id: wall.layoutId, product_size_id: wall.productSizeId, product_id: wall.productId, hsm: wall.hsm, setIds: wall.setIds }, providerOf);
       if (!spec) { setWhat({ line: "Board details are still syncing", size: "" }); return; }
-      setWhat({ line: `${spec.layoutName} · ${spec.sizeName} · ${spec.setNames.join(" + ")} · ${wall.isAdjustable ? `adjustable, ${wall.angle}°` : `fixed ${wall.angle}°`}`, size: spec.sizeName });
+      setWhat({ line: `${spec.layoutName} · ${spec.sizeName} · ${spec.setNames.map(setLabel).join(" + ")} · ${wall.isAdjustable ? `adjustable, ${wall.angle}°` : `fixed ${wall.angle}°`}`, size: spec.sizeName });
     });
   }, [wall]);
   const name = boardNameFor(gym.name, gym.walls.length, what?.size ?? "");

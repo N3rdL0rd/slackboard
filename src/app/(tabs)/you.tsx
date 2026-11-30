@@ -11,6 +11,7 @@ import { useGoals } from "../../state/goals";
 import { useLitHistory } from "../../state/litHistory";
 import { useOutsideLogs } from "../../state/outside";
 import { useRopedLogs } from "../../state/roped";
+import { useProjects } from "../../state/projects";
 import { useProfile } from "../../state/social";
 import { useBoard, useStore } from "../../state/store";
 import { Avatar } from "../../ui/Avatar";
@@ -30,6 +31,7 @@ export default function You() {
   const logbook = useData((d) => d.logbook);
   const outside = useOutsideLogs();
   const roped = useRopedLogs();
+  const projects = useProjects();
   const lit = useLitHistory();
   const permissions = usePermissions();
   const accounts = useStore((s) => s.accounts);
@@ -45,6 +47,7 @@ export default function You() {
     { label: "Weekly review", to: () => router.push("/review") },
     { label: "Year in review", to: () => router.push("/year-review") },
     { label: "Goals", value: String(goals.filter((g) => g.status === "active").length), to: () => router.push("/goals") },
+    { label: "Projects", value: String(projects.length), to: () => router.push("/projects") },
     { label: "Log", value: String(logbook.length), to: () => router.navigate("/log") },
     { label: "Off-board climbs", value: String(outside.length), to: () => router.push("/off-board") },
     { label: "Roped climbs", value: String(roped.length), to: () => router.push("/roped-climbs") },

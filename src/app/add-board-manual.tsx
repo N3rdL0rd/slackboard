@@ -1,10 +1,11 @@
 import { getProvider } from "../providers";
-import { useProviderContext, useUserId } from "../state/useActive";
+import { useProviderContext } from "../state/useActive";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as repo from "../core/repo";
+import { setLabel } from "../core/boards";
 import { getDb } from "../data/sqlite";
 import { createBoard } from "../state/boards";
 import { useStore } from "../state/store";
@@ -14,22 +15,34 @@ import { Text } from "../ui/Text";
 import { c, r } from "../theme";
 
 type Step = 0 | 1 | 2;
+type Family = { name: string; layouts: repo.LayoutOption[] };
+type SizeChoice = repo.SizeOption & { layout: repo.LayoutOption };
 
-/** Three steps, no auto-advance. A step with only one possible answer is skipped. */
+/** The board size in the same units the rest of the app uses, with the LED-kit detail when it is not the size name. */
+function sizeDetail(s: repo.SizeOption): string {
+  // Aurora names the size itself ("10 high x 8 wide"); only Kilter's names need the dimensions added.
+  if (/\d+\s*high|high\s*x\s*wide/i.test(s.name)) return s.description && s.description !== s.name ? s.description : "";
+  const w = s.width / 12;
+  const h = s.height / 12;
+  const dims = Number.isInteger(w) && Number.isInteger(h) ? `${w} × ${h}` : `${Math.round(s.width)} × ${Math.round(s.height)}`;
+  return s.description && s.description !== s.name ? `${s.description} · ${dims}` : dims;
+}
+
+/** Three steps, no auto-advance. A family with one possible size is still shown, so the choice is explicit. */
 export default function AddBoardManual() {
   const router = useRouter();
   const providerId = useLocalSearchParams<{ provider?: string }>().provider;
   useProviderContext(providerId);
   const insets = useSafeAreaInsets();
-  const userId = useUserId();
 
   const [layouts, setLayouts] = useState<repo.LayoutOption[]>([]);
-  const [sizes, setSizes] = useState<repo.SizeOption[]>([]);
+  const [sizes, setSizes] = useState<SizeChoice[]>([]);
   const [sets, setSets] = useState<repo.SetOption[]>([]);
   const [angles, setAngles] = useState<number[]>([]);
   const [step, setStep] = useState<Step>(0);
+  const [family, setFamily] = useState<Family | null>(null);
   const [layout, setLayout] = useState<repo.LayoutOption | null>(null);
-  const [size, setSize] = useState<repo.SizeOption | null>(null);
+  const [size, setSize] = useState<SizeChoice | null>(null);
   const [picked, setPicked] = useState<number[]>([]);
   const [adjustable, setAdjustable] = useState(true);
   const [angle, setAngle] = useState(40);
@@ -38,22 +51,42 @@ export default function AddBoardManual() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const families = useMemo(() => {
+    const by = new Map<string, repo.LayoutOption[]>();
+    for (const l of layouts) (by.get(l.name) ?? by.set(l.name, []).get(l.name)!).push(l);
+    return [...by.entries()].map(([name, layouts]) => ({ name, layouts }));
+  }, [layouts]);
+
   useEffect(() => {
     void getDb().then(async (db) => {
       const all = (await repo.listLayouts(db)).filter((l) => !l.locked);
       setLayouts(all);
-      if (all.length === 1) { setLayout(all[0]); setStep(1); }
+      const by = new Map<string, repo.LayoutOption[]>();
+      for (const l of all) (by.get(l.name) ?? by.set(l.name, []).get(l.name)!).push(l);
+      if (by.size === 1) { const only = [...by.entries()][0]; setFamily({ name: only[0], layouts: only[1] }); setStep(1); }
     });
   }, []);
 
+  // A family is one board name. Its layouts are the different physical sizes and LED kits; the user picks a size, not a layout id.
+  useEffect(() => {
+    if (!family) return;
+    void getDb().then(async (db) => {
+      const all = (await Promise.all(family.layouts.map(async (l) => (await repo.listSizes(db, l.id)).map((s) => ({ ...s, layout: l }))))).flat();
+      const seen = new Set<string>();
+      const unique = all.filter((s) => {
+        const key = `${s.width}|${s.height}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      setSizes(unique);
+      if (unique.length === 1) { setSize(unique[0]); setLayout(unique[0].layout); }
+    });
+  }, [family]);
+
   useEffect(() => {
     if (!layout) return;
-    void getDb().then(async (db) => {
-      const s = await repo.listSizes(db, layout.id);
-      setSizes(s);
-      setSize(s.length === 1 ? s[0] : null);
-      setAngles(await repo.listAngles(db, layout.productId));
-    });
+    void getDb().then(async (db) => setAngles(await repo.listAngles(db, layout.productId)));
   }, [layout]);
 
   useEffect(() => {
@@ -67,10 +100,9 @@ export default function AddBoardManual() {
 
   useEffect(() => { if (angles.length && !angles.includes(angle)) setAngle(angles.includes(40) ? 40 : angles[0]); }, [angles]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const setupReady = !!size && picked.length > 0;
   const next: Record<Step, { label: string; disabled: boolean; why?: string }> = {
-    0: { label: "Continue", disabled: !layout, why: "Pick your board" },
-    1: { label: "Continue", disabled: !setupReady, why: !size ? "Pick a size" : "Pick a hold set" },
+    0: { label: "Continue", disabled: !family, why: "Pick your board" },
+    1: { label: "Continue", disabled: !size || picked.length === 0, why: !size ? "Pick a size" : "Pick a hold set" },
     2: { label: busy ? "Creating" : "Create board", disabled: busy || !name.trim(), why: "Name your board" },
   };
 
@@ -89,8 +121,16 @@ export default function AddBoardManual() {
     router.replace("/");
   };
 
+  const pickFamily = (f: Family) => {
+    setFamily(f); setLayout(null); setSize(null); setSizes([]); setSets([]); setPicked([]); setError("");
+    setStep(1);
+  };
+  const pickSize = (s: SizeChoice) => {
+    setSize(s); setLayout(s.layout); setSets([]); setPicked([]); setError("");
+  };
+  const back = () => (step === 0 ? router.back() : setStep((step - 1) as Step));
+
   const input = { height: 54, borderRadius: r.input, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, color: c.text, paddingHorizontal: 16, fontSize: 17, fontFamily: "Barlow_400Regular" } as const;
-  const back = () => (step === 0 || (step === 1 && layouts.length === 1) ? router.back() : setStep((step - 1) as Step));
 
   return (
     <View style={{ flex: 1, backgroundColor: c.ground, paddingTop: insets.top }}>
@@ -106,26 +146,26 @@ export default function AddBoardManual() {
         {step === 0 && (
           <>
             <Text v="climbNameView" style={{ fontSize: 28 }}>Which board is it?</Text>
-            {layouts.map((l) => (
-              <Pressable key={l.id} accessibilityRole="radio" accessibilityState={{ selected: layout?.id === l.id }} onPress={() => setLayout(l)}
-                style={{ padding: 16, borderRadius: r.card, backgroundColor: c.card, borderWidth: 2, borderColor: layout?.id === l.id ? c.text : c.line }}>
-                <Text v="climbName">{l.name}</Text>
-                <Text v="secondary">{getProvider(providerId).name}</Text>
+            {families.map((f) => (
+              <Pressable key={f.name} accessibilityRole="radio" accessibilityState={{ selected: family?.name === f.name }} onPress={() => pickFamily(f)}
+                style={{ padding: 16, borderRadius: r.card, backgroundColor: c.card, borderWidth: 2, borderColor: family?.name === f.name ? c.text : c.line }}>
+                <Text v="climbName">{f.name}</Text>
+                <Text v="secondary">{f.layouts.length} {f.layouts.length === 1 ? "setup" : "setups"}</Text>
               </Pressable>
             ))}
           </>
         )}
 
-        {step === 1 && layout && (
+        {step === 1 && family && (
           <>
             <Text v="climbNameView" style={{ fontSize: 28 }}>Size and setup</Text>
             <Text v="section">Size</Text>
             <View style={{ gap: 8 }}>
               {sizes.map((s) => (
-                <Pressable key={s.id} accessibilityRole="radio" accessibilityState={{ selected: size?.id === s.id }} onPress={() => setSize(s)}
-                  style={{ padding: 14, borderRadius: r.card, backgroundColor: c.card, borderWidth: 2, borderColor: size?.id === s.id ? c.text : c.line }}>
+                <Pressable key={`${s.layout.id}:${s.id}`} accessibilityRole="radio" accessibilityState={{ selected: size?.layout.id === s.layout.id && size?.id === s.id }} onPress={() => pickSize(s)}
+                  style={{ padding: 14, borderRadius: r.card, backgroundColor: c.card, borderWidth: 2, borderColor: size?.layout.id === s.layout.id && size?.id === s.id ? c.text : c.line }}>
                   <Text v="bodyStrong">{s.name}</Text>
-                  {s.description ? <Text v="secondary">{s.description}</Text> : null}
+                  <Text v="secondary">{sizeDetail(s) || family.name}</Text>
                 </Pressable>
               ))}
             </View>
@@ -134,7 +174,7 @@ export default function AddBoardManual() {
                 <Text v="section" style={{ marginTop: 8 }}>Hold sets on your board</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                   {sets.map((s) => (
-                    <Chip key={s.id} label={s.name} selected={picked.includes(s.id)} onPress={() => setPicked((p) => (p.includes(s.id) ? p.filter((x) => x !== s.id) : [...p, s.id]))} />
+                    <Chip key={s.id} label={setLabel(s.name)} selected={picked.includes(s.id)} onPress={() => setPicked((p) => (p.includes(s.id) ? p.filter((x) => x !== s.id) : [...p, s.id]))} />
                   ))}
                 </View>
                 <Text v="section" style={{ marginTop: 8 }}>Angle</Text>
@@ -155,7 +195,7 @@ export default function AddBoardManual() {
             <Text v="caption">The serial number lets Slackboard show what was recently lit on your board.</Text>
             <View style={{ padding: 14, borderRadius: r.card, backgroundColor: c.card, borderWidth: 1, borderColor: c.line, gap: 2 }}>
               <Text v="bodyStrong">{layout.name}</Text>
-              <Text v="secondary">{size.name} · {sets.filter((s) => picked.includes(s.id)).map((s) => s.name).join(", ")} · {adjustable ? `adjustable, ${angle}°` : `fixed ${angle}°`}</Text>
+              <Text v="secondary">{size.name} · {sets.filter((s) => picked.includes(s.id)).map((s) => setLabel(s.name)).join(", ")} · {adjustable ? `adjustable, ${angle}°` : `fixed ${angle}°`}</Text>
             </View>
             {error ? <Text v="secondary" style={{ color: c.danger }} aria-live="polite">{error}</Text> : null}
           </>

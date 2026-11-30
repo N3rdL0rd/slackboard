@@ -16,10 +16,13 @@ export type RopedResult = "onsight" | "flash" | "redpoint" | "fell" | "hung" | "
 export const STYLE_LABEL: Record<RopedStyle, string> = { sport: "Sport", trad: "Trad", toprope: "Top rope", autobelay: "Autobelay" };
 export const SETTING_LABEL: Record<RopedSetting, string> = { indoor: "Indoor", outdoor: "Outdoor" };
 export const RESULT_LABEL: Record<RopedResult, string> = { onsight: "Onsight", flash: "Flash", redpoint: "Redpoint", fell: "Fell", hung: "Hung", project: "Project" };
-/** A result's label for a style: a top rope send is a "Send", since redpointing means leading (sport, trad). Storage keeps "redpoint". */
-export const resultLabel = (style: RopedStyle, r: RopedResult): string => (style === "toprope" && r === "redpoint" ? "Send" : RESULT_LABEL[r]);
+/** A result's label for a style: a top rope or autobelay send is a "Send", since redpointing means leading. Storage keeps "redpoint". */
+export const resultLabel = (style: RopedStyle, r: RopedResult): string => ((style === "toprope" || style === "autobelay") && r === "redpoint" ? "Send" : RESULT_LABEL[r]);
 export const STYLES: RopedStyle[] = ["sport", "trad", "toprope", "autobelay"];
 export const RESULTS: RopedResult[] = ["onsight", "flash", "redpoint", "fell", "hung", "project"];
+
+/** Character tags for roped climbs. The style is its own field, so it is not repeated here. */
+export const ROPED_TAGS = ["Pumpy", "Sustained", "Technical", "Powerful", "Crimpy", "Slab", "Overhang", "Vertical", "Juggy", "Pinchy", "Runout"] as const;
 
 /** The results that count as a send. */
 export const SEND_RESULTS: readonly RopedResult[] = ["onsight", "flash", "redpoint"];
@@ -47,8 +50,10 @@ export interface RopedLog {
   /** The grade's IRCRA number. */
   grade: number;
   result: RopedResult;
-  /** Tries on the route; for autobelay, the number of laps. At least 1. */
+  /** Tries on the route. At least 1. */
   attempts: number;
+  /** Free-form character tags such as "Pumpy" or "Technical". */
+  tags: string[];
   /** Route length in metres, or null when not given. */
   lengthM: number | null;
   pitches: number;
@@ -68,6 +73,7 @@ export interface RopedDraft {
   gradeLabel: string | null;
   result: RopedResult;
   attempts: number;
+  tags: string[];
   /** As typed, in the user's length unit; empty for none. */
   length: string;
   pitches: number;
@@ -75,17 +81,17 @@ export interface RopedDraft {
 }
 
 export const newDraft = (over: Partial<RopedDraft> = {}): RopedDraft => ({
-  style: "sport", setting: "indoor", name: "", venue: "", link: "", gradeSystem: "yds", gradeLabel: null, result: "redpoint", attempts: 1, length: "", pitches: 1, note: "", ...over,
+  style: "sport", setting: "indoor", name: "", venue: "", link: "", gradeSystem: "yds", gradeLabel: null, result: "redpoint", attempts: 1, tags: [], length: "", pitches: 1, note: "", ...over,
 });
 
 /**
- * The result and tries that go together. An onsight or flash is one try. Autobelay has no result of its own (every lap is a send), so
- * it is stored as a redpoint with the laps as the count. A send that took one try can't be a redpoint without being a flash or onsight,
- * but the user knows best (a redpoint on try 1 happens after working it on top rope), so a redpoint keeps what was chosen.
+ * The result and tries that go together. An onsight or flash is one try. Every style, autobelay included, stores its result and tries
+ * the same way: a lap is a send, and a run of laps is a run of entries in the quick log. A send that took one try can't be a redpoint
+ * without being a flash or onsight, but the user knows best (a redpoint on try 1 happens after working it on top rope), so a redpoint
+ * keeps what was chosen.
  */
-export function normaliseTries(style: RopedStyle, result: RopedResult, attempts: number): { result: RopedResult; attempts: number } {
+export function normaliseTries(_style: RopedStyle, result: RopedResult, attempts: number): { result: RopedResult; attempts: number } {
   const n = Math.max(1, Math.min(MAX_TRIES, Math.round(Number.isFinite(attempts) ? attempts : 1)));
-  if (style === "autobelay") return { result: "redpoint", attempts: n };
   if (result === "onsight" || result === "flash") return { result, attempts: 1 };
   return { result, attempts: n };
 }
@@ -118,14 +124,14 @@ export function makeRopedLog(d: RopedDraft, unit: LengthUnit, id: string, climbe
   return {
     id, style: d.style, setting: d.setting, name: d.name.trim(), venue: d.venue.trim(), link: cleanLink(d.link) ?? "",
     gradeSystem: d.gradeSystem, gradeLabel: d.gradeLabel!, grade: ropedValue(d.gradeSystem, d.gradeLabel!)!,
-    result, attempts, lengthM: parseLength(d.length, unit) ?? null, pitches: Math.max(1, Math.min(MAX_PITCHES, Math.round(d.pitches))), note: d.note.trim(), climbedAt,
+    result, attempts, tags: d.tags, lengthM: parseLength(d.length, unit) ?? null, pitches: Math.max(1, Math.min(MAX_PITCHES, Math.round(d.pitches))), note: d.note.trim(), climbedAt,
   };
 }
 
 /** The form's draft for a stored log, with its length in the user's unit. */
 export const draftOf = (l: RopedLog, unit: LengthUnit): RopedDraft => ({
   style: l.style, setting: l.setting, name: l.name, venue: l.venue, link: l.link, gradeSystem: l.gradeSystem, gradeLabel: l.gradeLabel, result: l.result,
-  attempts: l.attempts, length: l.lengthM == null ? "" : String(fromMetres(l.lengthM, unit)), pitches: l.pitches, note: l.note,
+  attempts: l.attempts, tags: l.tags, length: l.lengthM == null ? "" : String(fromMetres(l.lengthM, unit)), pitches: l.pitches, note: l.note,
 });
 
 /**
@@ -133,10 +139,10 @@ export const draftOf = (l: RopedLog, unit: LengthUnit): RopedDraft => ({
  * note, since those belong to the one route.
  */
 export const repeatDraft = (l: RopedLog): RopedDraft => newDraft({
-  style: l.style, setting: l.setting, venue: l.venue, gradeSystem: l.gradeSystem, gradeLabel: l.gradeLabel, pitches: 1,
+  style: l.style, setting: l.setting, venue: l.venue, gradeSystem: l.gradeSystem, gradeLabel: l.gradeLabel, tags: l.tags, pitches: 1,
 });
 
-/** After saving with "Save and another": the same form with only the result and tries reset, so laps are a tap each. */
+/** After saving with "Save and another": the same form with only the result and tries reset, so a run is a tap each. */
 export const afterSave = (d: RopedDraft): RopedDraft => ({ ...d, result: "redpoint", attempts: 1, name: "", note: "" });
 
 /** The distinct style, setting, place and grade combinations used lately, newest first, for one-tap repeats. */
@@ -160,10 +166,9 @@ export function gradeText(l: Pick<RopedLog, "grade" | "gradeSystem">, system: Ro
   return b ? `${a}, ${b}` : a;
 }
 
-/** One line for a log: "Sport, indoor, redpoint" or "Autobelay, indoor, 6 laps". */
+/** One line for a log: "Sport, indoor, redpoint" or "Autobelay, indoor, send in 6". */
 export function describeRoped(l: RopedLog): string {
   const where = l.setting === "indoor" ? "indoor" : "outdoor";
-  if (l.style === "autobelay") return `${STYLE_LABEL[l.style]}, ${where}, ${l.attempts} ${l.attempts === 1 ? "lap" : "laps"}`;
   const word = resultLabel(l.style, l.result).toLowerCase();
   const tries = l.result === "redpoint" && l.attempts > 1 ? `${word} in ${l.attempts}` : word;
   return `${STYLE_LABEL[l.style]}, ${where}, ${tries}`;
@@ -195,7 +200,7 @@ export interface RopedWeek {
 export interface RopedStats {
   /** Entries that are sends. */
   sends: number;
-  /** Routes climbed: sends, with each autobelay lap counted. */
+  /** Routes climbed: sends, one per entry. */
   routes: number;
   /** Entries that are not sends (fell, hung, project). */
   tries: number;
@@ -213,7 +218,7 @@ export interface RopedStats {
 
 export const ROPED_WEEKS_SHOWN = 12;
 
-/** What the roped log says about the user. Sends count by result; autobelay laps each count as a route. Nothing here touches the boulder stats. */
+/** What the roped log says about the user. Sends count by result; every entry is one route. Nothing here touches the boulder stats. */
 export function ropedStats(logs: RopedLog[], now: Date, weeksShown = ROPED_WEEKS_SHOWN): RopedStats {
   const lastStart = weekStartDay(dayOf(now));
   const starts = Array.from({ length: weeksShown }, (_, i) => addDays(lastStart, -7 * (weeksShown - 1 - i)));
@@ -222,22 +227,20 @@ export function ropedStats(logs: RopedLog[], now: Date, weeksShown = ROPED_WEEKS
   const out: RopedStats = { sends: 0, routes: 0, tries: 0, pitches: 0, metres: 0, onsights: 0, flashes: 0, hardest: null, pyramid: [], weeks: [] };
   for (const l of logs) {
     if (!isSend(l.result)) { out.tries++; continue; }
-    // Each lap of an autobelay is a route; every other entry is one route.
-    const laps = l.style === "autobelay" ? l.attempts : 1;
     out.sends++;
-    out.routes += laps;
-    out.pitches += l.pitches * laps;
-    out.metres += (l.lengthM ?? 0) * laps;
-    if (l.result === "onsight") out.onsights += laps;
-    if (l.result === "flash") out.flashes += laps;
+    out.routes++;
+    out.pitches += l.pitches;
+    out.metres += l.lengthM ?? 0;
+    if (l.result === "onsight") out.onsights++;
+    if (l.result === "flash") out.flashes++;
     const row = pyramid.get(l.grade) ?? pyramid.set(l.grade, { grade: l.grade, onsight: 0, flash: 0, redpoint: 0 }).get(l.grade)!;
-    row[l.result as "onsight" | "flash" | "redpoint"] += laps;
+    row[l.result as "onsight" | "flash" | "redpoint"] += 1;
     if (!out.hardest || l.grade > out.hardest.grade) out.hardest = { grade: l.grade, result: l.result };
     const w = weeks.get(weekStartDay(dayOf(l.climbedAt)));
     if (w) {
-      w.routes += laps;
-      w.pitches += l.pitches * laps;
-      w.metres += (l.lengthM ?? 0) * laps;
+      w.routes++;
+      w.pitches += l.pitches;
+      w.metres += l.lengthM ?? 0;
       if (w.hardest == null || l.grade > w.hardest) w.hardest = l.grade;
     }
   }

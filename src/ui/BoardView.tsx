@@ -2,6 +2,7 @@ import { getProvider } from "../providers";
 import { useMemo } from "react";
 import { Image, Pressable, View } from "react-native";
 import { MOON_ART } from "../data/moonArt";
+import { KILTER_ART } from "../data/kilterArt";
 import Svg, { Circle, G, Line, Path, Text as SvgText } from "react-native-svg";
 import type { Frame } from "../core/frames";
 import type { BoardSpec, Placement, Role } from "../core/types";
@@ -32,6 +33,16 @@ export interface BoardViewProps {
 }
 
 /** Hold art is served from the same image host as the official app. */
+const BUNDLED_ART: Record<string, number> = { ...MOON_ART, ...KILTER_ART };
+
+/** A Kilter database names its art by the service path; the same file is bundled here. */
+function artKey(f: string): string | null {
+  if (f in BUNDLED_ART) return f;
+  if (f.startsWith("bundled:")) return null;
+  const m = /^product_layouts\/product_layout_(\d+(_custom)?)\.png$/.exec(f);
+  const key = m ? `bundled:kilter/${m[1]}` : null;
+  return key && key in KILTER_ART ? key : f;
+}
 
 const spacingCache = new WeakMap<Placement[], number>();
 function minSpacing(placements: Placement[]): number {
@@ -122,12 +133,12 @@ export function BoardView({ bare, images, spec, placements, roles, width, frame,
   };
 
   // A bundled layer that is not in the build (the art is optional) is skipped, and the board draws as plain dots.
-  const layers = images?.filter((f) => !f.startsWith("bundled:") || f in MOON_ART) ?? [];
+  const layers = [...new Set((images ?? []).map(artKey).filter((f): f is string => !!f))];
   const showArt = !bare && layers.length > 0;
   const svg = (
     <View style={{ width, height: geo.height, borderRadius: r.board, overflow: "hidden", backgroundColor: showArt ? c.boardArt : c.board }}>
       {showArt && layers.map((f) => (
-        <Image key={f} source={f in MOON_ART ? MOON_ART[f] : { uri: `${getProvider(spec.provider).imgHost}/${f}` }} resizeMode="stretch" accessibilityIgnoresInvertColors
+        <Image key={f} source={f in BUNDLED_ART ? BUNDLED_ART[f] : { uri: `${getProvider(spec.provider).imgHost}/${f}` }} resizeMode="stretch" accessibilityIgnoresInvertColors
           style={{ position: "absolute", ...geo.art, opacity: 0.9 }} />
       ))}
       <Svg width={width} height={geo.height} accessibilityLabel="Board" style={{ position: "absolute", left: 0, top: 0 }}>

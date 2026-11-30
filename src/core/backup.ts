@@ -17,8 +17,10 @@ import type { SaveSendInput } from "./api";
 import { loadLogicalCircuits, saveLogicalCircuits, type LogicalCircuit } from "./logicalCircuits";
 import { cleanLink, MAX_ATTEMPTS, STYLE_TAGS, WALL_STYLES, type OutsideGradeSystem, type OutsideLog, type OutsideResult, type OutsideSetting, type WallStyleId } from "./outside";
 import { saveOutside } from "./outsideLocal";
-import { MAX_LENGTH_M, MAX_PITCHES, normaliseTries, RESULTS as ROPED_RESULTS, STYLES as ROPED_STYLES, type RopedLog, type RopedSetting } from "./roped";
+import { MAX_LENGTH_M, MAX_PITCHES, normaliseTries, RESULTS as ROPED_RESULTS, ROPED_TAGS, STYLES as ROPED_STYLES, type RopedLog, type RopedSetting } from "./roped";
 import { saveRoped } from "./ropedLocal";
+import { parseProject, type Project } from "./projects";
+import { saveProject } from "./projectsLocal";
 import { parseTrainingEntry, type TrainingEntry } from "./training";
 import { saveTraining } from "./trainingLocal";
 import { parseGoal, type Goal } from "./goals";
@@ -37,13 +39,15 @@ import { saveHoldTag } from "./holdTagsLocal";
 import type { LogEntry } from "./types";
 
 /** The newest file format this version of the app writes and reads. */
-export const BACKUP_VERSION = 10;
+export const BACKUP_VERSION = 11;
 
 export interface ParsedBackup {
   exportedAt: string;
   offBoard: OutsideLog[];
   /** Roped climbs. */
   roped: RopedLog[];
+  /** The user's project list. */
+  projects: Project[];
   /** Training entries with their sets. */
   training: TrainingEntry[];
   /** Goals, with their status. An achieved goal stays achieved. */
@@ -79,6 +83,7 @@ export type ParseResult = { ok: true; backup: ParsedBackup } | { ok: false; erro
 export interface RestoreSummary {
   offBoard: number;
   roped: number;
+  projects: number;
   training: number;
   goals: number;
   plans: number;
@@ -152,8 +157,9 @@ function ropedOf(v: unknown): RopedLog | null {
   const lengthM = given ? num(v.lengthM) : null;
   if (given && (lengthM === null || lengthM <= 0 || lengthM > MAX_LENGTH_M)) return null;
   const tries = normaliseTries(style, result, attempts);
+  const tags = Array.isArray(v.tags) ? v.tags.filter((t): t is string => typeof t === "string" && (ROPED_TAGS as readonly string[]).includes(t)) : [];
   return {
-    id, style, setting, name, venue, link: cleaned, gradeSystem: system, gradeLabel: label, grade, result: tries.result, attempts: tries.attempts, lengthM,
+    id, style, setting, name, venue, link: cleaned, gradeSystem: system, gradeLabel: label, grade, result: tries.result, attempts: tries.attempts, tags, lengthM,
     pitches: Math.max(1, Math.min(MAX_PITCHES, Math.round(pitches))), note, climbedAt,
   };
 }
@@ -208,6 +214,7 @@ export function parseBackup(text: string, isLocalProvider: (provider: string) =>
   };
   const offBoard = each(raw.offBoard, outsideOf);
   const roped = each(raw.roped, ropedOf);
+  const projects = each(raw.projects, parseProject);
   const training = each(raw.training, parseTrainingEntry);
   const goals = each(raw.goals, parseGoal);
   const tests = each(raw.tests, parseTestResult);
@@ -227,7 +234,7 @@ export function parseBackup(text: string, isLocalProvider: (provider: string) =>
   const moon = parseMoon(raw.moon, () => { skipped++; });
   const spaces = parseSpaces(raw.spaces, () => { skipped++; });
   const preferences = parsePreferences(raw.preferences);
-  return { ok: true, backup: { exportedAt, offBoard, roped, training, goals, profile, tests, plans, dayNotes, holdTags, boardScales, watch, localLogs, circuits, litHistory, moon, spaces, preferences, skipped } };
+  return { ok: true, backup: { exportedAt, offBoard, roped, projects, training, goals, profile, tests, plans, dayNotes, holdTags, boardScales, watch, localLogs, circuits, litHistory, moon, spaces, preferences, skipped } };
 }
 
 /**
@@ -243,6 +250,7 @@ function sendInputOf(e: LogEntry): SaveSendInput {
 export async function restoreBackup(t: RestoreTargets, b: ParsedBackup): Promise<RestoreSummary> {
   for (const l of b.offBoard) await saveOutside(t.local, l);
   for (const l of b.roped) await saveRoped(t.local, l);
+  for (const p of b.projects) await saveProject(t.local, p);
   for (const e of b.training) await saveTraining(t.local, e);
   for (const g of b.goals) await saveGoal(t.local, g);
   if (b.profile) await saveProfile(t.local, b.profile);
@@ -263,6 +271,7 @@ export async function restoreBackup(t: RestoreTargets, b: ParsedBackup): Promise
   if (added.length) await saveLogicalCircuits(t.local, [...have, ...added], have);
   return {
     roped: b.roped.length,
+    projects: b.projects.length,
     training: b.training.length,
     goals: b.goals.length,
     plans: b.plans.length,
@@ -284,6 +293,7 @@ export function describeBackup(b: ParsedBackup): string {
   const parts = [
     b.offBoard.length ? plural(b.offBoard.length, "off-board climb", "off-board climbs") : "",
     b.roped.length ? plural(b.roped.length, "roped climb", "roped climbs") : "",
+    b.projects.length ? plural(b.projects.length, "project", "projects") : "",
     b.training.length ? plural(b.training.length, "training entry", "training entries") : "",
     b.goals.length ? plural(b.goals.length, "goal", "goals") : "",
     b.plans.length ? plural(b.plans.length, "training plan", "training plans") : "",
@@ -310,6 +320,7 @@ export function describeRestored(s: RestoreSummary): string {
   const parts = [
     s.offBoard ? plural(s.offBoard, "off-board climb", "off-board climbs") : "",
     s.roped ? plural(s.roped, "roped climb", "roped climbs") : "",
+    s.projects ? plural(s.projects, "project", "projects") : "",
     s.training ? plural(s.training, "training entry", "training entries") : "",
     s.goals ? plural(s.goals, "goal", "goals") : "",
     s.plans ? plural(s.plans, "training plan", "training plans") : "",

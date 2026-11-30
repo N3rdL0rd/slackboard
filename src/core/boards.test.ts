@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOARD_COLORS, boardColor, neighbourBoard, orderBoards, resolveBoardId } from "./boards";
+import { BOARD_COLORS, boardColor, neighbourBoard, orderBoards, resolveBoardId, setLabel } from "./boards";
 
 const b = (id: string) => ({ id });
 
@@ -40,5 +40,16 @@ describe("resolveBoardId", () => {
     expect(resolveBoardId(undefined, boards)).toBe("a");
     expect(resolveBoardId("deleted", boards)).toBe("a");
     expect(resolveBoardId("a", [])).toBeNull();
+  });
+});
+
+
+describe("setLabel", () => {
+  it("turns service identifiers into the words on a board", () => {
+    expect(setLabel("SCREW_ONS")).toBe("Screw-ons");
+    expect(setLabel("BOLT_ONS")).toBe("Bolt-ons");
+    expect(setLabel("MAINLINE_KICKBOARD")).toBe("Mainline kickboard");
+    expect(setLabel("Mainline")).toBe("Mainline");
+    expect(setLabel("SOMETHING_NEW")).toBe("Something new");
   });
 });

@@ -424,22 +424,26 @@ export interface QuickCombo {
   wall: WallStyleId;
   gradeSystem: OutsideGradeSystem | null;
   gradeLabel: string | null;
+  tags: string[];
 }
 
-/** The last `n` different gym climbs logged (same result, wall and grade count once), newest first. */
-export function recentGymCombos(logs: OutsideLog[], n = 3): QuickCombo[] {
+/** The last `n` different climbs at a setting (same result, wall and grade count once), newest first. */
+export function recentOutsideCombos(logs: OutsideLog[], setting: OutsideSetting, n = 3): QuickCombo[] {
   const out: QuickCombo[] = [];
   const seen = new Set<string>();
-  const newestFirst = [...logs].filter((l) => l.setting === "gym").sort((a, b) => (a.climbedAt < b.climbedAt ? 1 : a.climbedAt > b.climbedAt ? -1 : 0));
+  const newestFirst = [...logs].filter((l) => l.setting === setting).sort((a, b) => (a.climbedAt < b.climbedAt ? 1 : a.climbedAt > b.climbedAt ? -1 : 0));
   for (const l of newestFirst) {
     const key = `${l.result}|${l.wall}|${l.gradeLabel ?? ""}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ result: l.result, attempts: l.attempts, wall: l.wall, gradeSystem: l.gradeSystem, gradeLabel: l.gradeLabel });
+    out.push({ result: l.result, attempts: l.attempts, wall: l.wall, gradeSystem: l.gradeSystem, gradeLabel: l.gradeLabel, tags: l.tags });
     if (out.length >= n) break;
   }
   return out;
 }
+
+/** The last `n` different gym climbs logged, newest first. */
+export const recentGymCombos = (logs: OutsideLog[], n = 3): QuickCombo[] => recentOutsideCombos(logs, "gym", n);
 
 /** "Flash V3 \u00B7 Overhang", "Sent V4 \u00B7 Slab", "Tried V5 \u00B7 Steep or roof". */
 export function quickLabel(c: QuickCombo): string {
@@ -448,6 +452,6 @@ export function quickLabel(c: QuickCombo): string {
 }
 
 /** The form draft for a combination, ready to save. */
-export function draftFromCombo(c: QuickCombo, venue: string): OutsideDraft {
-  return { setting: "gym", name: "", venue, link: "", wall: c.wall, gradeSystem: c.gradeSystem ?? "v", gradeLabel: c.gradeLabel, result: c.result, attempts: c.attempts, tags: [], note: "" };
+export function draftFromCombo(c: QuickCombo, venue: string, setting: OutsideSetting = "gym"): OutsideDraft {
+  return { setting, name: "", venue, link: "", wall: c.wall, gradeSystem: c.gradeSystem ?? "v", gradeLabel: c.gradeLabel, result: c.result, attempts: c.attempts, tags: c.tags, note: "" };
 }

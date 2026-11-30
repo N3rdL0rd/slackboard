@@ -7,7 +7,7 @@ import { deleteRoped, loadRoped, saveRoped } from "./ropedLocal";
 
 const log = (id: string, over: Partial<RopedLog> = {}): RopedLog => ({
   id, style: "sport", setting: "outdoor", name: "Slab Happy", venue: "Index", link: "https://thecrag.com/r", gradeSystem: "french", gradeLabel: "6a+", grade: 13,
-  result: "redpoint", attempts: 3, lengthM: 24.5, pitches: 2, note: "good", climbedAt: "2026-11-04 18:00:00", ...over,
+  result: "redpoint", attempts: 3, tags: [], lengthM: 24.5, pitches: 2, note: "good", climbedAt: "2026-11-04 18:00:00", ...over,
 });
 
 describe("roped storage", () => {

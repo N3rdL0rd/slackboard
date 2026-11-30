@@ -9,7 +9,7 @@ import { JumpList } from "../../ui/JumpToTop";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { activeChips, DEFAULT_FILTER } from "../../core/filters";
 import { Icon } from "../../ui/Icon";
-import { QuickGymLog } from "../../ui/QuickGymLog";
+import { QuickLog } from "../../ui/QuickLog";
 import { showBluetooth } from "../../state/bluetoothTray";
 import { useProblems } from "../../state/moonboard";
 import { MoonProblemsBanner } from "../../ui/MoonProblemsBanner";
@@ -44,7 +44,7 @@ export default function ClimbTab() {
   // With two or more boards in this Space, the pills under the header pick the board, so the header names the Space instead of repeating them.
   const space = useSpaceFor(board?.id);
   const hasPills = !!space && space.boards.length > 1;
-  const [quickLog, setQuickLog] = useState(false);
+  const [quickLog, setQuickLog] = useState<"boulder" | "roped" | null>(null);
   const liked = useData((d) => d.liked);
   const boardsLoaded = useData((d) => d.boardsLoaded);
   const boardData = useData((d) => d.boardData);
@@ -135,6 +135,7 @@ export default function ClimbTab() {
             <Icon name="chevD" size={20} color={c.muted} />
           </Tap>
         </Animated.View>
+        <IconButton icon="search" label="Search all boards" onPress={() => router.push("/search")} />
         <IconButton icon="bulb" label={led.label} color={c.text} dot={led.dot} onPress={() => showBluetooth()} />
       </View>
 
@@ -191,13 +192,13 @@ export default function ClimbTab() {
       <SpeedDial bottom={16} items={[
         ...(canSet.any ? [{ icon: "edit" as const, label: "Set a climb", primary: true, onPress: () => router.push("/set-climb") }] : []),
         ...(devOn ? [{ icon: "gear" as const, label: "Developer", onPress: () => router.push("/dev") }] : []),
-        { icon: "log" as const, label: "Log gym climb", primary: !canSet.any, onPress: () => setQuickLog(true) },
-        { icon: "climb" as const, label: "Log roped climb", onPress: () => router.push("/roped") },
+        { icon: "log" as const, label: "Log a climb", primary: !canSet.any, onPress: () => setQuickLog("boulder") },
+        { icon: "climb" as const, label: "Log roped climb", onPress: () => setQuickLog("roped") },
         { icon: "spark" as const, label: "Suggested", onPress: () => router.push("/suggestions") },
         ...(getProvider(board.spec.provider).capabilities.workouts ? [{ icon: "bolt" as const, label: "Climb workout", onPress: () => setSheet("workout") }] : []),
       ]} />
       <BoardSheet visible={sheet === "board"} onClose={() => setSheet(null)} />
-      <QuickGymLog visible={quickLog} onClose={() => setQuickLog(false)} />
+      <QuickLog visible={quickLog != null} initial={{ discipline: quickLog ?? "boulder" }} onClose={() => setQuickLog(null)} />
       <AngleSheet visible={sheet === "angle"} onClose={() => setSheet(null)} />
       <ClimbWorkoutSheet visible={sheet === "workout"} onClose={() => setSheet(null)} />
       <FilterSheet visible={sheet === "filter"} onClose={() => setSheet(null)} count={list.length} />

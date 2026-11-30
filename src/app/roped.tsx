@@ -5,12 +5,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { randomHex } from "../core/api";
 import { cleanLink } from "../core/outside";
 import {
-  afterSave, draftOf, draftProblem, gradeText, makeRopedLog, MAX_PITCHES, MAX_TRIES, newDraft, normaliseTries, recentCombos, repeatDraft, resultLabel, RESULTS, SETTING_LABEL, STYLE_LABEL, STYLES,
+  afterSave, draftOf, draftProblem, gradeText, makeRopedLog, MAX_PITCHES, MAX_TRIES, newDraft, normaliseTries, recentCombos, repeatDraft, resultLabel, RESULTS, ROPED_TAGS, SETTING_LABEL, STYLE_LABEL, STYLES,
   type RopedDraft, type RopedLog, type RopedResult, type RopedSetting, type RopedStyle,
 } from "../core/roped";
 import { localStamp } from "../core/shareCard";
 import { parseStamp } from "../core/days";
-import { ropedBand, ropedLabel, ropedValue, ROPED_GRADES, ROPED_SYSTEM_LABEL, type RopedSystem } from "../data/ropedGrades";
+import { findRopedGrade, ropedBand, ropedLabel, ropedValue, ROPED_GRADES, ROPED_SYSTEM_LABEL, type RopedSystem } from "../data/ropedGrades";
 import { useRoped } from "../state/roped";
 import { useStore } from "../state/store";
 import { Button, Chip, IconButton, LinkButton, Segmented, SectionLabel, Sheet, Spinner, Tap } from "../ui/parts";
@@ -42,7 +42,7 @@ export default function Roped() {
 function RopedForm() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { id, repeat } = useLocalSearchParams<{ id?: string; repeat?: string }>();
+  const { id, repeat, style: pStyle, setting: pSetting, grade: pGrade, result: pResult, system: pSystem, tag: pTag } = useLocalSearchParams<{ id?: string; repeat?: string; style?: string; setting?: string; grade?: string; result?: string; system?: string; tag?: string }>();
   const logs = useRoped((s) => s.logs);
   const unit = useStore((s) => s.settings.units.length);
   const existing = id ? logs.find((l) => l.id === id) : undefined;
@@ -51,7 +51,13 @@ function RopedForm() {
     const from = repeat ? logs.find((l) => l.id === repeat) : undefined;
     if (from) return repeatDraft(from);
     const venue = last ? logs.find((l) => l.setting === last.setting && l.venue)?.venue ?? "" : "";
-    return newDraft({ style: last?.style ?? "sport", setting: last?.setting ?? "indoor", venue, gradeSystem: last?.gradeSystem ?? "yds" });
+    const style: RopedStyle = STYLES.includes(pStyle as RopedStyle) ? (pStyle as RopedStyle) : last?.style ?? "sport";
+    const setting: RopedSetting = pSetting === "indoor" || pSetting === "outdoor" ? pSetting : last?.setting ?? "indoor";
+    const system: RopedSystem = pSystem === "yds" || pSystem === "french" ? pSystem : last?.gradeSystem ?? "yds";
+    const result: RopedResult = RESULTS.includes(pResult as RopedResult) ? (pResult as RopedResult) : "redpoint";
+    const grade = pGrade && findRopedGrade(system, pGrade) ? pGrade : null;
+    const tags = pTag && (ROPED_TAGS as readonly string[]).includes(pTag) ? [pTag] : [];
+    return newDraft({ style, setting, venue, gradeSystem: system, gradeLabel: grade, result, tags });
   });
   const [loadedId, setLoadedId] = useState<string | null>(null);
   const [when, setWhen] = useState(new Date());
@@ -65,7 +71,6 @@ function RopedForm() {
   if (existing && loadedId !== existing.id) { setLoadedId(existing.id); setDraft(draftOf(existing, unit)); setWhen(parseStamp(existing.climbedAt)); setMore(true); }
 
   const patch = (p: Partial<RopedDraft>) => { setError(""); setSaved(""); setDraft((d) => ({ ...d, ...p })); };
-  const auto = draft.style === "autobelay";
   const quick = draft.result === "onsight" || draft.result === "flash";
   const gradeCells = useMemo(() => ROPED_GRADES.map((g) => ({
     key: g[draft.gradeSystem], primary: g[draft.gradeSystem], secondary: draft.gradeSystem === "yds" ? g.french : g.yds, band: ropedBand(g.value),
@@ -76,8 +81,8 @@ function RopedForm() {
   const hint = draft.gradeLabel ?? last?.gradeLabel ?? ropedLabel(13, draft.gradeSystem);
 
   const setStyle = (style: RopedStyle) => {
-    // Autobelay keeps a lap count and is always a send; any other style starts again at one try.
-    patch({ style, ...normaliseTries(style, draft.result, style === "autobelay" ? draft.attempts : 1) });
+    // Style is only a label; every style keeps the result and tries the user chose.
+    patch({ style, ...normaliseTries(style, draft.result, draft.attempts) });
   };
   const setSetting = (setting: RopedSetting) => {
     // The place field means a gym or a crag, so start from the last one used for this setting.
@@ -103,7 +108,7 @@ function RopedForm() {
     // Keep the form so a session of laps is a tap each: only the result and tries start over.
     setDraft(afterSave(draft));
     setWhen(new Date());
-    setSaved(`Saved ${gradeText(log)}${log.style === "autobelay" ? ` x${log.attempts}` : ""}`);
+    setSaved(`Saved ${gradeText(log)}`);
     scroll.current?.scrollTo({ y: 0, animated: true });
   };
   const remove = async () => {
@@ -150,38 +155,26 @@ function RopedForm() {
           <GradeStrip cells={gradeCells} value={draft.gradeLabel} hint={hint} onChange={(k) => patch({ gradeLabel: String(k) })} resetKey={`${draft.gradeSystem}:${loadedId ?? ""}`} />
         </View>
 
-        {auto ? (
-          <>
-            <SectionLabel>Laps</SectionLabel>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-              <Tap accessibilityRole="button" accessibilityLabel="Fewer laps" onPress={() => tries(-1)} style={stepperStyle}><Icon name="chevL" /></Tap>
-              <View style={{ alignItems: "center", minWidth: 80 }}>
-                <Text v="numeral" style={{ fontSize: 34 }}>{draft.attempts}</Text>
-                <Text v="caption">{draft.attempts === 1 ? "lap" : "laps"}</Text>
-              </View>
-              <Tap accessibilityRole="button" accessibilityLabel="More laps" onPress={() => tries(1)} style={stepperStyle}><Icon name="chevR" /></Tap>
-              <Text v="caption" style={{ flex: 1 }}>Every lap counts as a route.</Text>
+        <SectionLabel>Result</SectionLabel>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {RESULTS.map((x) => <Chip key={x} label={resultLabel(draft.style, x)} selected={draft.result === x} onPress={() => setResult(x)} />)}
+        </View>
+        {quick ? <Text v="caption" style={{ marginTop: 6 }}>{draft.result === "onsight" ? "Sent on the first try, without beta." : "Sent on the first try, with beta."}</Text> : (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14, marginTop: 10 }}>
+            <Tap accessibilityRole="button" accessibilityLabel="Fewer tries" onPress={() => tries(-1)} style={stepperStyle}><Icon name="chevL" /></Tap>
+            <View style={{ alignItems: "center", minWidth: 80 }}>
+              <Text v="numeral" style={{ fontSize: 34 }}>{draft.attempts}</Text>
+              <Text v="caption">{draft.attempts === 1 ? "try" : "tries"}</Text>
             </View>
-          </>
-        ) : (
-          <>
-            <SectionLabel>Result</SectionLabel>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {RESULTS.map((x) => <Chip key={x} label={resultLabel(draft.style, x)} selected={draft.result === x} onPress={() => setResult(x)} />)}
-            </View>
-            {quick ? <Text v="caption" style={{ marginTop: 6 }}>{draft.result === "onsight" ? "Sent on the first try, without beta." : "Sent on the first try, with beta."}</Text> : (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 14, marginTop: 10 }}>
-                <Tap accessibilityRole="button" accessibilityLabel="Fewer tries" onPress={() => tries(-1)} style={stepperStyle}><Icon name="chevL" /></Tap>
-                <View style={{ alignItems: "center", minWidth: 80 }}>
-                  <Text v="numeral" style={{ fontSize: 34 }}>{draft.attempts}</Text>
-                  <Text v="caption">{draft.attempts === 1 ? "try" : "tries"}</Text>
-                </View>
-                <Tap accessibilityRole="button" accessibilityLabel="More tries" onPress={() => tries(1)} style={stepperStyle}><Icon name="chevR" /></Tap>
-                <Text v="caption" style={{ flex: 1 }}>{draft.attempts >= MAX_TRIES ? "That's the most." : draft.result === "redpoint" ? "Tries over time, up to the send." : "Tries on the route."}</Text>
-              </View>
-            )}
-          </>
+            <Tap accessibilityRole="button" accessibilityLabel="More tries" onPress={() => tries(1)} style={stepperStyle}><Icon name="chevR" /></Tap>
+            <Text v="caption" style={{ flex: 1 }}>{draft.attempts >= MAX_TRIES ? "That's the most." : draft.result === "redpoint" ? "Tries over time, up to the send." : "Tries on the route."}</Text>
+          </View>
         )}
+
+        <SectionLabel>Tags</SectionLabel>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {ROPED_TAGS.map((t) => <Chip key={t} label={t} selected={draft.tags.includes(t)} onPress={() => patch({ tags: draft.tags.includes(t) ? draft.tags.filter((x) => x !== t) : [...draft.tags, t] })} />)}
+        </View>
 
         <Tap accessibilityRole="button" accessibilityState={{ expanded: more }} onPress={() => setMore((m) => !m)} style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 48, marginTop: 6 }}>
           <Text v="bodyStrong" style={{ flex: 1 }}>More details</Text>

@@ -14,7 +14,7 @@ const send = (g: number, day: string, over: Partial<LogEntry> = {}): LogEntry =>
   id: `s${++n}`, provider: "tension", climbUuid: `C${n}`, climbName: "Climb", angle: 40, isMirror: false, bidCount: 1, quality: 3, difficulty: g, comment: "", climbedAt: `${day} 10:00:00`, isSend: true, ...over,
 });
 const rope = (over: Partial<RopedLog> = {}): RopedLog => ({
-  id: `r${++n}`, style: "sport", setting: "indoor", name: "", venue: "", link: "", gradeSystem: "yds", gradeLabel: "5.10c", grade: 13, result: "fell", attempts: 1, lengthM: null, pitches: 1, note: "",
+  id: `r${++n}`, style: "sport", setting: "indoor", name: "", venue: "", link: "", gradeSystem: "yds", gradeLabel: "5.10c", grade: 13, result: "fell", attempts: 1, tags: [], lengthM: null, pitches: 1, note: "",
   climbedAt: "2026-11-02 10:00:00", ...over,
 });
 const input = (board: LogEntry[], today: string, roped: RopedLog[] = []): MilestoneInput => {

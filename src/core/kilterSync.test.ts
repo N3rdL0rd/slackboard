@@ -60,6 +60,7 @@ describe("kilter mapping", () => {
     expect(hashId("MAINLINE")).toBe(hashId("MAINLINE"));
     expect(hashId("MAINLINE")).toBeGreaterThan(0);
     expect(convertFrames("h1338p12h1302p13")).toBe("p1338r12p1302r13");
+    expect(convertFrames("h1338p12h1302p13", 10, new Map([[10, new Map([[1338, 3406], [1302, 3407]])]]))).toBe("p3406r12p3407r13");
     expect(serverStamp("2023-05-23T17:42:45.445592Z")).toBe("2023-05-23 17:42:45.445592");
   });
 
@@ -82,6 +83,8 @@ describe("kilter mapping", () => {
     expect(mapClimbs([climb(1, { allowMatch: false, userUuid: "0a389929-f173-409f-803d-27d9cc7304e6" })])[0]).toMatchObject({
       uuid: "c0001", layout_id: 10, frames: "p3406r13p3407r12", is_nomatch: true, hsm: 3, created_at: "2023-05-23 17:42:45.445592", setter_id: hashId("0a389929-f173-409f-803d-27d9cc7304e6"),
     });
+    const placed = mapClimbs([climb(1)], new Map([[10, new Map([[3406, 999], [3407, 1000]])]]))[0];
+    expect(placed.frames).toBe("p999r13p1000r12");
   });
 });
 

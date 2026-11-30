@@ -44,4 +44,4 @@ react-native-svg, react-native-ble-plx and react-native-view-shot (MIT or Apache
 Slackboard talks to services run by board makers, using their publicly reachable endpoints with an account you sign in to. The
 notes on how those services behave were assembled from the makers' own apps and from the open-source
 [BoardLib](https://github.com/lemeryfertitta/BoardLib) project (MIT), which documents the same platform. Slackboard contains no code
-from those apps, and does not bundle their images, logos or data.
+from those apps.

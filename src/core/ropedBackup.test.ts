@@ -12,11 +12,11 @@ import { EMPTY_SPACES } from "./spacesBackup";
 
 const rope = (over: Partial<RopedLog> = {}): RopedLog => ({
   id: "r1", style: "sport", setting: "outdoor", name: "Slab Happy", venue: "Index", link: "https://thecrag.com/r", gradeSystem: "french", gradeLabel: "6a+", grade: 13,
-  result: "redpoint", attempts: 3, lengthM: 24.5, pitches: 2, note: "good", climbedAt: "2026-11-04 18:00:00", ...over,
+  result: "redpoint", attempts: 3, tags: [], lengthM: 24.5, pitches: 2, note: "good", climbedAt: "2026-11-04 18:00:00", ...over,
 });
 const file = (roped: unknown[]) => {
   const bundle = JSON.parse(exportJson({
-    now: new Date("2026-11-05T12:00:00Z"), user: { id: 7, username: "n" }, range: "all", logbook: [], circuits: [], offBoard: [], roped: [], training: [], goals: [], profile: null, tests: [], plans: [], dayNotes: [], litHistory: [], moon: EMPTY_MOON,
+    now: new Date("2026-11-05T12:00:00Z"), user: { id: 7, username: "n" }, range: "all", logbook: [], circuits: [], offBoard: [], roped: [], projects: [], training: [], goals: [], profile: null, tests: [], plans: [], dayNotes: [], litHistory: [], moon: EMPTY_MOON,
     spaces: EMPTY_SPACES, preferences: EMPTY_PREFS, liked: [], blocked: [], boards: [], gradeOf: () => ({ v: "", font: "" }),
   }));
   return JSON.stringify({ ...bundle, roped });
@@ -92,8 +92,8 @@ describe("roped records in a backup file are untrusted", () => {
 
   it("repairs what can be repaired instead of trusting it", () => {
     const [l] = parse([{ ...rope(), grade: 99, attempts: 500, pitches: 400, style: "autobelay", result: "fell", link: "thecrag.com/r" }]).roped;
-    // The grade number comes from the label, not from the file; counts are clamped; autobelay is stored as laps.
-    expect(l).toMatchObject({ grade: 13, attempts: 99, pitches: 30, result: "redpoint", link: "https://thecrag.com/r" });
+    // The grade number comes from the label, not from the file; counts are clamped; the result is kept as given.
+    expect(l).toMatchObject({ grade: 13, attempts: 99, pitches: 30, result: "fell", link: "https://thecrag.com/r" });
   });
 
   it("reads no length as none, whether null or left out, but not a length that is present and unusable", () => {

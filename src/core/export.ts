@@ -12,6 +12,7 @@ import type { WatchBackupSession } from "./watchLocal";
 import type { HoldTag } from "./holdSurvey";
 import { ropedLabel } from "../data/ropedGrades";
 import type { Goal } from "./goals";
+import type { Project } from "./projects";
 import type { Plan, Profile, TestResult } from "./planner";
 import { doneSets, entryName, entryText, type TrainingEntry } from "./training";
 import type { LogEntry } from "./types";
@@ -71,7 +72,7 @@ export function logbookCsv(
   }
   for (const l of roped) {
     rows.push({ at: l.climbedAt, fields: [
-      l.climbedAt, "", ropedTitle(l), l.id, isSend(l.result) ? "send" : "attempts", "", "", l.attempts, "", "", "", l.note, l.setting, l.venue, "", "", l.link,
+      l.climbedAt, "", ropedTitle(l), l.id, isSend(l.result) ? "send" : "attempts", "", "", l.attempts, "", "", "", l.note, l.setting, l.venue, "", l.tags.join(";"), l.link,
       "roped", l.style, l.result, ropedLabel(l.grade, "yds") ?? "", ropedLabel(l.grade, "french") ?? "", l.lengthM ?? "", l.pitches, "",
     ] });
   }
@@ -100,6 +101,8 @@ export interface ExportBundle {
   offBoard: OutsideLog[];
   /** Roped climbs, which exist only on the phone. */
   roped: RopedLog[];
+  /** The user's project list, which exists only on the phone. */
+  projects?: Project[];
   /** Training entries and their sets, which exist only on the phone. */
   training: TrainingEntry[];
   /** Goals and their status. */
@@ -129,7 +132,7 @@ export interface ExportBundle {
 
 export function exportJson(input: {
   now: Date; user: { id: number | null; username: string }; range: ExportRange; logbook: LogEntry[]; circuits: LogicalCircuit[];
-  offBoard: OutsideLog[]; roped: RopedLog[]; training: TrainingEntry[]; goals: Goal[]; profile: Profile | null; tests: TestResult[]; plans: Plan[]; dayNotes: DayNote[]; holdTags?: HoldTag[]; boardScales?: BoardScale[]; watch?: WatchBackupSession[]; litHistory: LitEntry[]; moon: MoonBackup; spaces: SpacesBackup; preferences: Preferences; liked: Iterable<string>; blocked: Iterable<string>; boards: { name: string; spec: { layoutName: string; sizeName: string }; angle: number; isAdjustable: boolean }[];
+  offBoard: OutsideLog[]; roped: RopedLog[]; projects?: Project[]; training: TrainingEntry[]; goals: Goal[]; profile: Profile | null; tests: TestResult[]; plans: Plan[]; dayNotes: DayNote[]; holdTags?: HoldTag[]; boardScales?: BoardScale[]; watch?: WatchBackupSession[]; litHistory: LitEntry[]; moon: MoonBackup; spaces: SpacesBackup; preferences: Preferences; liked: Iterable<string>; blocked: Iterable<string>; boards: { name: string; spec: { layoutName: string; sizeName: string }; angle: number; isAdjustable: boolean }[];
   gradeOf: (e: LogEntry) => GradeText;
 }): string {
   const bundle: ExportBundle = {
@@ -141,6 +144,7 @@ export function exportJson(input: {
     circuits: input.circuits.map((c) => ({ uuid: c.uuid, name: c.name, description: c.description, color: c.color, userId: c.userId, createdAt: c.createdAt, updatedAt: c.updatedAt, isPublic: c.isPublic, climbs: c.climbs, items: c.items, publishedOn: c.projections.map((p) => ({ provider: p.provider, uuid: p.remoteUuid, isPublic: p.isPublic })) })),
     offBoard: input.offBoard,
     roped: input.roped,
+    projects: input.projects ?? [],
     training: input.training,
     goals: input.goals,
     profile: input.profile,

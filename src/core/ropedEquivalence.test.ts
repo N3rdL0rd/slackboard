@@ -10,7 +10,7 @@ import { DEFAULT_PROVIDER } from "../providers";
 import { bandForV, wholeV } from "./grades";
 
 const rope = (grade: number, over: Partial<RopedLog> = {}): RopedLog => ({
-  id: `r${grade}`, style: "sport", setting: "outdoor", name: "", venue: "", link: "", gradeSystem: "yds", gradeLabel: "x", grade, result: "redpoint", attempts: 3,
+  id: `r${grade}`, style: "sport", setting: "outdoor", name: "", venue: "", link: "", gradeSystem: "yds", gradeLabel: "x", grade, result: "redpoint", attempts: 3, tags: [],
   lengthM: null, pitches: 1, note: "", climbedAt: "2026-11-10 10:00:00", ...over,
 });
 const eq = { ircra: 17, v: 4 };

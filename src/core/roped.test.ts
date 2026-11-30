@@ -7,7 +7,7 @@ import {
 
 const log = (over: Partial<RopedLog> = {}): RopedLog => ({
   id: "r1", style: "sport", setting: "indoor", name: "", venue: "Adventure Rock", link: "", gradeSystem: "yds", gradeLabel: "5.10c", grade: 13, result: "redpoint", attempts: 1,
-  lengthM: null, pitches: 1, note: "", climbedAt: "2026-11-04 18:00:00", ...over,
+  tags: [], lengthM: null, pitches: 1, note: "", climbedAt: "2026-11-04 18:00:00", ...over,
 });
 
 describe("results and tries", () => {
@@ -20,8 +20,8 @@ describe("results and tries", () => {
     expect(normaliseTries("sport", "hung", Number.NaN)).toEqual({ result: "hung", attempts: 1 });
   });
 
-  it("stores autobelay as laps, every lap a send", () => {
-    expect(normaliseTries("autobelay", "fell", 6)).toEqual({ result: "redpoint", attempts: 6 });
+  it("keeps a result for every style, autobelay included", () => {
+    expect(normaliseTries("autobelay", "fell", 6)).toEqual({ result: "fell", attempts: 6 });
   });
 });
 
@@ -63,10 +63,10 @@ describe("the log form", () => {
     expect(() => makeRopedLog(newDraft(), "m", "z", "2026-11-04 18:00:00")).toThrow("Pick the grade.");
   });
 
-  it("clamps pitches and applies the autobelay rule on save", () => {
+  it("clamps pitches and keeps the autobelay result on save", () => {
     expect(makeRopedLog({ ...ok, pitches: 400 }, "m", "a", "2026-11-04 18:00:00").pitches).toBe(30);
     expect(makeRopedLog({ ...ok, pitches: 0 }, "m", "a", "2026-11-04 18:00:00").pitches).toBe(1);
-    expect(makeRopedLog({ ...ok, style: "autobelay", result: "fell", attempts: 6 }, "m", "a", "2026-11-04 18:00:00")).toMatchObject({ result: "redpoint", attempts: 6 });
+    expect(makeRopedLog({ ...ok, style: "autobelay", result: "fell", attempts: 6 }, "m", "a", "2026-11-04 18:00:00")).toMatchObject({ result: "fell", attempts: 6 });
   });
 
   it("opens a stored log for editing, showing its length in the user's unit", () => {
@@ -114,8 +114,8 @@ describe("text", () => {
     expect(describeRoped(log({ result: "fell", setting: "outdoor" }))).toBe("Sport, outdoor, fell");
     expect(describeRoped(log({ style: "toprope", attempts: 3 }))).toBe("Top rope, indoor, send in 3");
     expect(describeRoped(log({ style: "trad", attempts: 3 }))).toBe("Trad, indoor, redpoint in 3");
-    expect(describeRoped(log({ style: "autobelay", attempts: 6 }))).toBe("Autobelay, indoor, 6 laps");
-    expect(describeRoped(log({ style: "autobelay", attempts: 1 }))).toBe("Autobelay, indoor, 1 lap");
+    expect(describeRoped(log({ style: "autobelay", attempts: 6 }))).toBe("Autobelay, indoor, send in 6");
+    expect(describeRoped(log({ style: "autobelay", attempts: 1 }))).toBe("Autobelay, indoor, send");
     expect(ropedTitle(log())).toBe("5.10c sport");
     expect(ropedTitle(log({ name: "Slab Happy" }))).toBe("Slab Happy");
   });
@@ -132,13 +132,13 @@ describe("roped stats", () => {
   ];
   const s = ropedStats(logs, now);
 
-  it("counts sends, routes with autobelay laps, and tries that were not sends", () => {
-    expect(s).toMatchObject({ sends: 4, routes: 9, tries: 1, onsights: 1, flashes: 1 });
+  it("counts sends, one route per entry, and tries that were not sends", () => {
+    expect(s).toMatchObject({ sends: 4, routes: 4, tries: 1, onsights: 1, flashes: 1 });
   });
 
-  it("totals pitches and metres over sends, counting each autobelay lap", () => {
-    expect(s.pitches).toBe(1 + 1 + 2 + 6);
-    expect(s.metres).toBe(20 + 20 + 30 + 72);
+  it("totals pitches and metres over sends", () => {
+    expect(s.pitches).toBe(1 + 1 + 2 + 1);
+    expect(s.metres).toBe(20 + 20 + 30 + 12);
   });
 
   it("finds the hardest send, ignoring a fall on something harder", () => {
@@ -147,7 +147,7 @@ describe("roped stats", () => {
 
   it("builds a pyramid by result, easiest first, from sends only", () => {
     expect(s.pyramid).toEqual([
-      { grade: 11, onsight: 0, flash: 0, redpoint: 6 },
+      { grade: 11, onsight: 0, flash: 0, redpoint: 1 },
       { grade: 12, onsight: 1, flash: 0, redpoint: 0 },
       { grade: 13, onsight: 0, flash: 1, redpoint: 0 },
       { grade: 14, onsight: 0, flash: 0, redpoint: 1 },
@@ -159,7 +159,7 @@ describe("roped stats", () => {
     expect(s.weeks[11].start).toBe("2026-11-09");
     expect(s.weeks[11]).toMatchObject({ routes: 2, pitches: 2, metres: 40, hardest: 13 });
     expect(s.weeks[10]).toMatchObject({ start: "2026-11-02", routes: 1, pitches: 2, metres: 30, hardest: 14 });
-    expect(s.weeks[8]).toMatchObject({ start: "2026-10-19", routes: 6, metres: 72, hardest: 11 });
+    expect(s.weeks[8]).toMatchObject({ start: "2026-10-19", routes: 1, metres: 12, hardest: 11 });
     expect(s.weeks[9].routes).toBe(0);
     expect(s.weeks[9].hardest).toBeNull();
   });
@@ -175,7 +175,7 @@ describe("roped stats", () => {
 });
 
 describe("as an activity", () => {
-  it("is on the roped scale, never the boulder scale, and counts laps as tries", () => {
+  it("is on the roped scale, never the boulder scale, and keeps its tries", () => {
     const a = ropedActivity(log({ style: "autobelay", attempts: 6 }));
     expect(a).toMatchObject({ id: "roped:r1", kind: "roped", day: "2026-11-04", title: "5.10c autobelay" });
     expect(a.facts).toMatchObject({ discipline: "roped", send: true, tries: 6, grade: 13, fingerIntense: false });

@@ -19,11 +19,12 @@ export async function boardSpecFor(db: Db, w: { layout_id: number; product_size_
     : await db.all<{ id: number; name: string }>("SELECT s.id, s.name FROM walls_sets ws JOIN sets s ON s.id = ws.set_id WHERE ws.wall_uuid = ? ORDER BY s.id", [w.uuid ?? ""]);
   const angles = (await db.all<{ angle: number }>("SELECT angle FROM products_angles WHERE product_id = ? ORDER BY angle", [w.product_id])).map((a) => a.angle);
   const setIds = sets.map((s) => s.id);
-  const images = (await db.all<{ f: string }>(
+  // Kilter gives every hold set of a layout the same image; one layer is enough and a repeated key breaks the image list.
+  const images = [...new Set((await db.all<{ f: string }>(
     `SELECT image_filename AS f FROM product_sizes_layouts_sets
       WHERE layout_id = ? AND product_size_id = ? AND set_id IN (${setIds.map(() => "?").join(",") || "NULL"}) AND image_filename != '' ORDER BY set_id`,
     [w.layout_id, w.product_size_id, ...setIds],
-  )).map((r) => r.f);
+  )).map((r) => r.f))];
   return {
     provider, layoutId: w.layout_id, layoutName: layout.name, productId: w.product_id, productSizeId: w.product_size_id, sizeName: size.name, hsm: w.hsm,
     setIds, setNames: sets.map((s) => s.name), images,
@@ -63,16 +64,33 @@ export interface BoardData {
  * hold roles, and the climbs it can show. A climb is shown when the board has every hold set the climb
  * needs and the climb fits inside the board's edges.
  */
+/** Mirror partners for one layout: reflect x about the layout's own centre, not the widest board of the product. */
+function withMirrors(placements: Placement[]): Placement[] {
+  if (!placements.length) return placements;
+  let min = Infinity;
+  let max = -Infinity;
+  for (const p of placements) {
+    if (p.x < min) min = p.x;
+    if (p.x > max) max = p.x;
+  }
+  const sum = min + max;
+  const at = new Map<string, number>();
+  for (const p of placements) at.set(`${p.x},${p.y}`, p.id);
+  return placements.map((p) => {
+    const mirror = at.get(`${sum - p.x},${p.y}`);
+    return { ...p, mirror: mirror != null && mirror !== p.id ? mirror : null };
+  });
+}
+
 export async function loadBoardData(db: Db, spec: BoardSpec): Promise<BoardData> {
-  const placements = await db.all<Placement>(
-    `SELECT p.id AS id, h.x AS x, h.y AS y, l.position AS led, mp.id AS mirror
+  const placements = withMirrors(await db.all<Placement>(
+    `SELECT p.id AS id, h.x AS x, h.y AS y, l.position AS led, NULL AS mirror
        FROM placements p
        JOIN holes h ON h.id = p.hole_id
        JOIN leds l ON l.hole_id = h.id AND l.product_size_id = ?
-       LEFT JOIN placements mp ON mp.hole_id = h.mirrored_hole_id AND mp.layout_id = p.layout_id
       WHERE p.layout_id = ? AND p.set_id IN (${spec.setIds.map(() => "?").join(",") || "NULL"})`,
     [spec.productSizeId, spec.layoutId, ...spec.setIds],
-  );
+  ));
   const roles = await db.all<Role>("SELECT id, position, name, full_name, led_color FROM placement_roles WHERE product_id = ? ORDER BY position", [spec.productId]);
   const climbs = (await db.all<ClimbRow>(
     `SELECT ${CLIMB_COLS}
@@ -104,6 +122,17 @@ export async function climbStatsAllAngles(db: Db, climbUuid: string): Promise<Re
     [climbUuid.toUpperCase()],
   );
   return Object.fromEntries(rows.map((r) => [r.a, [r.d, r.b, r.c, r.q] as AngleStat]));
+}
+
+/** Climbs whose name contains the query, across the whole provider database. Wildcards in the query are literal. */
+export async function searchClimbs(db: Db, query: string, limit = 30): Promise<Climb[]> {
+  const q = query.trim();
+  if (!q) return [];
+  const escaped = q.replace(/[!%_]/g, "!$&");
+  return (await db.all<ClimbRow>(
+    `SELECT ${CLIMB_COLS} FROM climbs WHERE is_listed = 1 AND is_draft = 0 AND name LIKE ? ESCAPE '!' ORDER BY name COLLATE NOCASE LIMIT ?`,
+    [`%${escaped}%`, limit],
+  )).map(toClimb);
 }
 
 export async function climbByUuid(db: Db, uuid: string): Promise<Climb | undefined> {
@@ -161,17 +190,21 @@ export async function loadPermissions(db: Db, userId: number): Promise<Set<strin
 }
 
 // Add-a-board wizard data (valid layout / size / hold-set combinations come from product_sizes_layouts_sets).
-export interface LayoutOption { id: number; productId: number; name: string; locked: boolean }
-export interface SizeOption { id: number; name: string; description: string; position: number }
+export interface LayoutOption { id: number; productId: number; name: string; detail: string; locked: boolean }
+export interface SizeOption { id: number; name: string; description: string; position: number; width: number; height: number }
 export interface SetOption { id: number; name: string; hsm: number }
 
 export async function listLayouts(db: Db): Promise<LayoutOption[]> {
-  return (await db.all<{ id: number; productId: number; name: string; password: string | null }>(
-    "SELECT id, product_id AS productId, name, password FROM layouts WHERE is_listed = 1 ORDER BY product_id DESC, id", [])).map((l) => ({ id: l.id, productId: l.productId, name: l.name, locked: l.password != null }));
+  return (await db.all<{ id: number; productId: number; name: string; detail: string | null; password: string | null }>(
+    `SELECT l.id, l.product_id AS productId, l.name, l.password,
+            (SELECT GROUP_CONCAT(DISTINCT s.name) FROM product_sizes_layouts_sets p JOIN product_sizes s ON s.id = p.product_size_id
+              WHERE p.layout_id = l.id AND p.is_listed = 1 AND s.is_listed = 1) AS detail
+       FROM layouts l WHERE l.is_listed = 1 ORDER BY l.product_id DESC, l.id`, [])).map((l) => ({ id: l.id, productId: l.productId, name: l.name, detail: l.detail ?? "", locked: l.password != null }));
 }
 export async function listSizes(db: Db, layoutId: number): Promise<SizeOption[]> {
   return db.all<SizeOption>(
-    `SELECT DISTINCT s.id, s.name, s.description, s.position FROM product_sizes s
+    `SELECT DISTINCT s.id, s.name, s.description, s.position, s.edge_right - s.edge_left AS width, s.edge_top - s.edge_bottom AS height
+       FROM product_sizes s
        JOIN product_sizes_layouts_sets p ON p.product_size_id = s.id
       WHERE p.layout_id = ? AND p.is_listed = 1 AND s.is_listed = 1 ORDER BY s.position DESC`, [layoutId]);
 }
@@ -263,10 +296,10 @@ export async function loadLayoutView(db: Db, layoutId: number, provider: Provide
   const sets = await db.all<{ id: number; name: string; hsm: number; image: string }>(
     `SELECT st.id, st.name, st.hsm, p.image_filename AS image FROM product_sizes_layouts_sets p JOIN sets st ON st.id = p.set_id
       WHERE p.layout_id = ? AND p.product_size_id = ? AND p.is_listed = 1 ORDER BY st.id`, [layoutId, size.id]);
-  const placements = await db.all<Placement>(
-    `SELECT p.id AS id, h.x AS x, h.y AS y, 0 AS led, mp.id AS mirror FROM placements p
-       JOIN holes h ON h.id = p.hole_id LEFT JOIN placements mp ON mp.hole_id = h.mirrored_hole_id AND mp.layout_id = p.layout_id
-      WHERE p.layout_id = ?`, [layoutId]);
+  const placements = withMirrors(await db.all<Placement>(
+    `SELECT p.id AS id, h.x AS x, h.y AS y, 0 AS led, NULL AS mirror FROM placements p
+       JOIN holes h ON h.id = p.hole_id
+      WHERE p.layout_id = ?`, [layoutId]));
   const roles = await db.all<Role>("SELECT id, position, name, full_name, led_color FROM placement_roles WHERE product_id = ? ORDER BY position", [layout.productId]);
   const angles = (await db.all<{ angle: number }>("SELECT angle FROM products_angles WHERE product_id = ? ORDER BY angle", [layout.productId])).map((a) => a.angle);
   return {

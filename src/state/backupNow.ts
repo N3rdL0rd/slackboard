@@ -13,6 +13,7 @@ import { MOON } from "./moonboard";
 import { useOutside } from "./outside";
 import { usePlannerStore } from "./planner";
 import { useRoped } from "./roped";
+import { useProjectsStore } from "./projects";
 import { useStore } from "./store";
 import { useTrainingStore } from "./training";
 
@@ -24,6 +25,7 @@ export async function buildBackupJson(now: Date): Promise<string> {
   await Promise.all([
     useOutside.getState().loaded ? null : useOutside.getState().load(),
     useRoped.getState().loaded ? null : useRoped.getState().load(),
+    useProjectsStore.getState().loaded ? null : useProjectsStore.getState().load(),
     useTrainingStore.getState().loaded ? null : useTrainingStore.getState().load(),
     useGoalsStore.getState().loaded ? null : useGoalsStore.getState().load(),
     usePlannerStore.getState().loaded ? null : usePlannerStore.getState().load(),
@@ -38,7 +40,7 @@ export async function buildBackupJson(now: Date): Promise<string> {
   const extras = await localBackupExtras();
   return exportJson({
     now, user: { id: account?.userId ?? null, username: account?.username ?? "" }, range: "all",
-    logbook: d.logbook, circuits: d.circuits, offBoard: useOutside.getState().logs, roped: useRoped.getState().logs,
+    logbook: d.logbook, circuits: d.circuits, offBoard: useOutside.getState().logs, roped: useRoped.getState().logs, projects: useProjectsStore.getState().projects,
     training: useTrainingStore.getState().entries, goals: useGoalsStore.getState().goals, profile: planner.profile, tests: planner.tests, plans: planner.plans,
     dayNotes: useDayNotesStore.getState().notes, ...extras, litHistory: useLit.getState().entries, moon, spaces: await exportSpaces(await getLocalDb()),
     preferences: preferencesOf(store), liked: d.liked, blocked: d.blocked, boards: d.boards, gradeOf,

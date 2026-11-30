@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { recentCombos, STYLE_LABEL } from "../core/roped";
 import { SETTING_LABEL, wallStyle, type OutsideLog } from "../core/outside";
@@ -8,6 +8,7 @@ import { useRopedLogs } from "../state/roped";
 import { c, r } from "../theme";
 import { Icon, type IconName } from "./Icon";
 import { SectionLabel, Sheet, Tap } from "./parts";
+import { QuickLog } from "./QuickLog";
 import { Text } from "./Text";
 
 function Row({ icon, title, hint, onPress }: { icon: IconName; title: string; hint?: string; onPress: () => void }) {
@@ -44,17 +45,20 @@ function recentOffBoard(logs: OutsideLog[], limit: number): OutsideLog[] {
  */
 export function LogPicker({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const router = useRouter();
+  const [quick, setQuick] = useState<"boulder" | "roped" | null>(null);
   const roped = useRopedLogs();
   const offBoard = useOutsideLogs();
   const ropedRecent = useMemo(() => recentCombos(roped, 2), [roped]);
   const offRecent = useMemo(() => recentOffBoard(offBoard, 2), [offBoard]);
   const go = (fn: () => void) => () => { onClose(); fn(); };
   return (
+    <>
     <Sheet visible={visible} onClose={onClose} title="Log">
       <View style={{ gap: 8 }}>
         <Row icon="board" title="Board climb" hint="Open a climb and log it there" onPress={go(() => router.navigate("/"))} />
-        <Row icon="rock" title="Boulder, gym or outdoor" onPress={go(() => router.push("/outside"))} />
-        <Row icon="rope" title="Roped" hint="Sport, trad, top rope, autobelay" onPress={go(() => router.push("/roped"))} />
+        <Row icon="log" title="Quick log" hint="Boulders and roped, one tap each" onPress={() => { onClose(); setQuick("boulder"); }} />
+        <Row icon="rock" title="Boulder, full form" hint="Gym or outdoor" onPress={go(() => router.push("/outside"))} />
+        <Row icon="rope" title="Roped, full form" hint="Sport, trad, top rope, autobelay" onPress={go(() => router.push("/roped"))} />
       </View>
       {ropedRecent.length + offRecent.length > 0 ? (
         <>
@@ -71,5 +75,7 @@ export function LogPicker({ visible, onClose }: { visible: boolean; onClose: () 
         </>
       ) : null}
     </Sheet>
+    <QuickLog visible={quick != null} initial={{ discipline: quick ?? "boulder" }} onClose={() => setQuick(null)} />
+    </>
   );
 }

@@ -27,3 +27,20 @@ export function neighbourBoard<T extends { id: string }>(boards: T[], currentId:
 export function resolveBoardId<T extends { id: string }>(boardId: string | null | undefined, boards: T[]): string | null {
   return boards.find((b) => b.id === boardId)?.id ?? boards[0]?.id ?? null;
 }
+
+
+/** The service's hold-set names in the words a climber reads: `SCREW_ONS` is "Screw-ons", not an identifier. */
+const SET_LABELS: Record<string, string> = {
+  SCREW_ONS: "Screw-ons", BOLT_ONS: "Bolt-ons",
+  MAINLINE: "Mainline", AUXILIARY: "Auxiliary",
+  MAINLINE_KICKBOARD: "Mainline kickboard", AUXILIARY_KICKBOARD: "Auxiliary kickboard",
+  SPIRE_ALL: "Spire", ORBIT: "Orbit", BKB_ALL: "BKB", DEMO_HOLDS: "Demo holds", JUUL_ALL: "JUUL",
+};
+
+export function setLabel(name: string): string {
+  const known = SET_LABELS[name.toUpperCase()];
+  if (known) return known;
+  if (!name.includes("_")) return name;
+  const words = name.toLowerCase().split("_").filter(Boolean);
+  return words.map((w, i) => (i === 0 ? w[0].toUpperCase() + w.slice(1) : w)).join(" ");
+}

@@ -38,9 +38,19 @@ export const intId = (s: unknown): number => (typeof s === "number" ? s : /^\d+$
 /** `2026-07-22T20:40:21.391856Z` and `2026-07-22 20:40:21.391856Z` to the `2026-07-22 20:40:21.391856` the rest of the app stores. */
 export const serverStamp = (v: unknown): string => String(v ?? "").replace("T", " ").replace(/Z$/, "");
 
-/** `h1338p12h1302p13` to `p1338r12p1302r13`: the same placements and roles in the form the app's frame codec reads. */
-export function convertFrames(concat: string): string {
-  return concat.replace(/h(\d+)p(\d+)/g, "p$1r$2");
+/** layout id -> hold id -> the layout's placement id. The service's climb frames name the physical hold, not where it sits. */
+export type HoldPlacements = Map<number, Map<number, number>>;
+
+/**
+ * `h1338p12h1302p13` to `p<placement>r12p<placement>r13`: the same holds and roles in the form the app's frame codec reads.
+ * Without a layout map the hold id is kept, which is what older Kilter databases and the tests use.
+ */
+export function convertFrames(concat: string, layoutId?: number, holdPlacements?: HoldPlacements): string {
+  const map = layoutId != null ? holdPlacements?.get(layoutId) : undefined;
+  return concat.replace(/h(\d+)p(\d+)/g, (_m, h, role) => {
+    const placement = map?.get(Number(h));
+    return `p${placement ?? h}r${role}`;
+  });
 }
 
 const ROLE_ORDER: Record<string, number> = { start: 1, middle: 2, finish: 3, foot: 4 };
@@ -146,12 +156,15 @@ export function mapReference(t: KilterTables): SyncResponse {
 }
 
 /** Climb rows for the climbs table. A climb the service lists for several layouts appears once per layout. */
-export function mapClimbs(list: KilterClimb[]): Row[] {
-  return list.map((c) => ({
-    uuid: c.climbUuid, layout_id: intId(c.productLayoutUuid), setter_id: intId(c.userUuid), setter_username: c.username ?? "", name: c.name ?? "", description: c.description ?? "",
-    hsm: c.accumulatedHoldSetValue, edge_left: c.edgeLeft, edge_right: c.edgeRight, edge_bottom: c.edgeBottom, edge_top: c.edgeTop, angle: null,
-    frames_count: c.frameCount, frames_pace: c.framesPace, frames: convertFrames(c.climbConcat), is_draft: c.isDraft, is_listed: c.isListed, created_at: serverStamp(c.createdAt), is_nomatch: !c.allowMatch,
-  }));
+export function mapClimbs(list: KilterClimb[], holdPlacements?: HoldPlacements): Row[] {
+  return list.map((c) => {
+    const layoutId = intId(c.productLayoutUuid);
+    return {
+      uuid: c.climbUuid, layout_id: layoutId, setter_id: intId(c.userUuid), setter_username: c.username ?? "", name: c.name ?? "", description: c.description ?? "",
+      hsm: c.accumulatedHoldSetValue, edge_left: c.edgeLeft, edge_right: c.edgeRight, edge_bottom: c.edgeBottom, edge_top: c.edgeTop, angle: null,
+      frames_count: c.frameCount, frames_pace: c.framesPace, frames: convertFrames(c.climbConcat, layoutId, holdPlacements), is_draft: c.isDraft, is_listed: c.isListed, created_at: serverStamp(c.createdAt), is_nomatch: !c.allowMatch,
+    };
+  });
 }
 
 /** The service stamps in UTC; the logbook here keeps the device's local time, as the Aurora service's does. */

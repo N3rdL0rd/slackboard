@@ -8,7 +8,7 @@ import type { Db } from "./db";
 import {
   kilterAccess, kilterClimbActions, kilterClimbCount, kilterClimbPage, kilterClimbStats, kilterCuratedStats, kilterLayoutStats, kilterLogs, fetchTransport, openSyncStream, readSyncStream, type KilterStat, type KilterTokens, type SyncTransport,
 } from "./kilterApi";
-import { KILTER_LOCAL_USER, hashId, intId, mapClimbs, mapLogs, mapReference, mapStats, serverStamp, type KilterTables } from "./kilterMap";
+import { KILTER_LOCAL_USER, hashId, intId, mapClimbs, mapLogs, mapReference, mapStats, serverStamp, type HoldPlacements, type KilterTables } from "./kilterMap";
 import { applySync, getMeta, setMeta, SyncError, type SyncOptions, type SyncProgress } from "./sync";
 import type { Session } from "./api";
 
@@ -157,7 +157,7 @@ interface Target {
 async function targets(db: Db): Promise<Target[]> {
   const rows = await db.all<{ layout_id: number; name: string; edge_left: number; edge_right: number; edge_bottom: number; edge_top: number }>(
     `SELECT DISTINCT w.layout_id, l.name, s.edge_left, s.edge_right, s.edge_bottom, s.edge_top
-     FROM walls w JOIN layouts l ON l.id = w.layout_id JOIN product_sizes s ON s.id = w.layout_id`,
+     FROM walls w JOIN layouts l ON l.id = w.layout_id JOIN product_sizes s ON s.id = w.product_size_id`,
   );
   const by = new Map<string, Target>();
   for (const r of rows) {
@@ -187,8 +187,52 @@ interface ClimbState {
 const stateKey = (t: Target) => `kilter_climbs:${t.productName}:${t.edges.edgeLeft},${t.edges.edgeRight},${t.edges.edgeBottom},${t.edges.edgeTop}`;
 const marks = (n: number) => Array.from({ length: n }, () => "?").join(",");
 
+/** The service's climb frames name the physical hold. Map each layout's holds to its placement ids so the board can draw them. */
+async function holdPlacementMap(db: Db): Promise<HoldPlacements> {
+  const raw = await db.all<{ data: string }>("SELECT data FROM kilter_rows WHERE object_type = 'hold_placements'");
+  const out: HoldPlacements = new Map();
+  for (const r of raw) {
+    let d: Record<string, unknown>;
+    try { d = JSON.parse(r.data) as Record<string, unknown>; } catch { continue; }
+    const layout = intId(d.product_layout_uuid);
+    const hold = Number(d.hold_id);
+    const placement = Number(d.hold_placement_id);
+    if (!Number.isFinite(hold) || !Number.isFinite(placement)) continue;
+    const byHold = out.get(layout) ?? new Map<number, number>();
+    byHold.set(hold, placement);
+    out.set(layout, byHold);
+  }
+  return out;
+}
+
+/** Older Kilter databases stored the physical hold id in each frame; rewrite those frames once to placement ids. */
+async function remapClimbFrames(db: Db, holdMap: HoldPlacements): Promise<void> {
+  if (await getMeta(db, "kilter_frames_v2")) return;
+  const placed = new Map<number, Set<number>>();
+  for (const p of await db.all<{ layout_id: number; id: number }>("SELECT layout_id, id FROM placements")) {
+    const set = placed.get(Number(p.layout_id)) ?? new Set<number>();
+    set.add(Number(p.id));
+    placed.set(Number(p.layout_id), set);
+  }
+  const updates: [string, string][] = [];
+  for (const c of await db.all<{ uuid: string; layout_id: number; frames: string }>("SELECT uuid, layout_id, frames FROM climbs")) {
+    const byHold = holdMap.get(Number(c.layout_id));
+    if (!byHold) continue;
+    const known = placed.get(Number(c.layout_id));
+    const next = c.frames.replace(/p(\d+)r(\d+)/g, (m, p, role) => {
+      const id = Number(p);
+      if (known?.has(id)) return m;
+      const placement = byHold.get(id);
+      return placement == null ? m : `p${placement}r${role}`;
+    });
+    if (next !== c.frames) updates.push([next, c.uuid]);
+  }
+  if (updates.length) await db.batch("UPDATE climbs SET frames = ? WHERE uuid = ?", updates);
+  await setMeta(db, "kilter_frames_v2", "1");
+}
+
 /** Pulls one target's climbs. Returns true when the target is finished (nothing left for this call to do). */
-async function pullClimbs(db: Db, access: string, t: Target, opts: KilterSyncOptions, deadline: number | null, totals: Record<string, number>, onPage: () => void): Promise<boolean> {
+async function pullClimbs(db: Db, access: string, t: Target, holdMap: HoldPlacements, opts: KilterSyncOptions, deadline: number | null, totals: Record<string, number>, onPage: () => void): Promise<boolean> {
   const f = opts.fetch ?? fetch;
   const key = stateKey(t);
   const s: ClimbState = { offset: 0, total: 0, full: true, fullAt: 0, doneTotal: 0, running: false, ...(JSON.parse((await getMeta(db, key)) ?? "{}") as Partial<ClimbState>) };
@@ -207,7 +251,7 @@ async function pullClimbs(db: Db, access: string, t: Target, opts: KilterSyncOpt
     if (deadline != null && Date.now() >= deadline) return false;
     const page = await kilterClimbPage(access, q, CLIMB_PAGE, s.offset, f);
     if (!page.length) break;
-    const mine = mapClimbs(page).filter((c) => wanted.has(Number(c.layout_id)));
+    const mine = mapClimbs(page, holdMap).filter((c) => wanted.has(Number(c.layout_id)));
     await db.transaction(async () => {
       if (mine.length) await applySync(db, { climbs: mine });
       const spelled = mine.filter((c) => String(c.uuid) !== String(c.uuid).toUpperCase()).map((c) => [String(c.uuid).toUpperCase(), String(c.uuid)]);
@@ -382,8 +426,10 @@ export async function syncKilter(db: Db, session: Session, opts: KilterSyncOptio
     await pullLogs(db, tokens.access, opts.fetch ?? fetch, totals);
     await pullCurated(db, tokens.access, opts.fetch ?? fetch, totals);
     const rawLayouts = await layoutRawIds(db);
+    const holdMap = await holdPlacementMap(db);
+    await remapClimbFrames(db, holdMap);
     for (const t of await targets(db)) {
-      if (!(await pullClimbs(db, tokens.access, t, opts, deadline, totals, () => { page++; report(true); }))) return { page, totals, more: true };
+      if (!(await pullClimbs(db, tokens.access, t, holdMap, opts, deadline, totals, () => { page++; report(true); }))) return { page, totals, more: true };
       for (const layoutId of t.layouts) {
         const raw = rawLayouts.get(layoutId);
         if (raw) await pullLayoutStats(db, tokens.access, raw, opts.fetch ?? fetch, totals);

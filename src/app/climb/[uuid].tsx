@@ -20,6 +20,9 @@ import { grades } from "../../data/grades";
 import { getDb } from "../../data/sqlite";
 import { LOCAL_SETTER } from "../../core/moonLocal";
 import { useData } from "../../state/data";
+import { newProject, projectKey } from "../../core/projects";
+import { useProjects, useProjectsStore } from "../../state/projects";
+import { SimilarSheet } from "../../ui/SimilarSheet";
 import { activeProviderId } from "../../state/active";
 import { refreshKilterStats } from "../../state/kilterStats";
 import { useClimbTimer } from "../../state/climbTimer";
@@ -167,7 +170,7 @@ export default function ClimbView() {
   const [viewAngle, setViewAngle] = useState(Number(routeAngle) || (board?.angle ?? 40));
   const [zoomed, setZoomed] = useState(false);
   const [mirror, setMirror] = useState(false);
-  const [sheet, setSheet] = useState<null | "log" | "more" | "timer">(null);
+  const [sheet, setSheet] = useState<null | "log" | "more" | "timer" | "similar">(null);
   // The measuring tool: on or off, and the (at most two) holds picked.
   const [measuring, setMeasuring] = useState(false);
   const [picks, setPicks] = useState<number[]>([]);
@@ -475,9 +478,11 @@ export default function ClimbView() {
 
       <LogSheet visible={sheet === "log"} onClose={() => setSheet(null)} mode={mode} setMode={setMode} climbUuid={current} climbName={climb.name} angle={viewAngle}
         isMirrored={spec.isMirrored} mirror={mirror} setMirror={setMirror} saving={saving} error={saveError} stat={stat} onSave={save} />
-      <MoreSheet visible={sheet === "more"} onClose={() => setSheet(null)} climb={climb} blocked={blocked.has(current)} onShare={(k) => { if (k === "send") shareMySend(); else openShare("climb"); }} canShareSend={mySend} onMeasure={() => { setPicks([]); setMeasuring(true); }} />
+      <MoreSheet visible={sheet === "more"} onClose={() => setSheet(null)} climb={climb} blocked={blocked.has(current)} onShare={(k) => { if (k === "send") shareMySend(); else openShare("climb"); }} canShareSend={mySend} onMeasure={() => { setPicks([]); setMeasuring(true); }} onSimilar={() => setSheet("similar")} spec={spec} stat={stat} viewAngle={viewAngle} />
       <ShareSheet facts={share} onClose={() => setShare(null)} />
       {confetti > 0 ? <Confetti key={confetti} onDone={() => setConfetti(0)} /> : null}
+      <SimilarSheet visible={sheet === "similar"} onClose={() => setSheet(null)} climb={climb} climbs={boardData?.climbs ?? []} stats={stats ?? NO_STAT_MAP}
+        onOpen={(c) => { setSheet(null); router.push({ pathname: "/climb/[uuid]", params: { uuid: c.uuid, provider: spec.provider, angle: String(viewAngle) } }); }} />
       <TimerSheet visible={sheet === "timer"} onClose={() => setSheet(null)} running={timerEnd != null} onStart={(sec) => { setSheet(null); startTimer(sec); }} onStop={() => { setSheet(null); stopTimer(); }} />
       {timerEnd != null && <TimerBar end={timerEnd} length={timerLen} onExpire={onTimerExpire} />}
     </View>
@@ -503,6 +508,7 @@ function useClimb(uuid: string, list: Climb[] | undefined): Climb | null | undef
 
 /** Stats for one climb at every angle (the angle strip), loaded on demand. */
 const NO_STATS: Record<number, AngleStat> = {};
+const NO_STAT_MAP = new Map<string, AngleStat>();
 /**
  * Stats for one climb at every angle. The result remembers which climb it is for: when the screen moves to another climb the old
  * climb's stats must not show on it while the new ones load (that was a one-frame flash of the previous grade and stars).
@@ -584,11 +590,25 @@ function TimerButton({ end, onPress }: { end: number | null; onPress: () => void
   );
 }
 
-function MoreSheet({ visible, onClose, climb, blocked, onShare, canShareSend, onMeasure }: { visible: boolean; onClose: () => void; climb: Climb; blocked: boolean; onShare: (kind: ShareKind) => void; onMeasure: () => void; canShareSend: boolean }) {
+function MoreSheet({ visible, onClose, climb, blocked, onShare, canShareSend, onMeasure, onSimilar, spec, stat, viewAngle }: { visible: boolean; onClose: () => void; climb: Climb; blocked: boolean; onShare: (kind: ShareKind) => void; onMeasure: () => void; canShareSend: boolean; onSimilar: () => void; spec: BoardSpec; stat: AngleStat | undefined; viewAngle: number }) {
   const router = useRouter();
   const username = useUsername();
   const board = useBoard();
   const boards = useData((d) => d.boards);
+  const projects = useProjects();
+  const display = useStore((s) => s.settings.gradeDisplay);
+  const project = projects.find((p) => p.kind === "board" && p.provider === spec.provider && p.climbId === climb.uuid.toUpperCase());
+  const toggleProject = async () => {
+    if (project) { await useProjectsStore.getState().remove(project.id); return; }
+    const d = difficultyOf(stat);
+    const label = d != null ? grades.label(d, display, isRoute(climb)) : null;
+    await useProjectsStore.getState().save(newProject({
+      id: projectKey({ kind: "board", provider: spec.provider, climbId: climb.uuid.toUpperCase() }),
+      kind: "board", provider: spec.provider, climbId: climb.uuid.toUpperCase(), name: climb.name,
+      gradeLabel: label?.primary ?? "Project", gradeValue: d ?? 0, gradeSystem: display === "font" ? "font" : "v",
+      angle: viewAngle, venue: board?.name ?? spec.layoutName,
+    }));
+  };
   const [mode, setMode] = useState<"menu" | "report" | "delete" | "boards">("menu");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -618,6 +638,8 @@ function MoreSheet({ visible, onClose, climb, blocked, onShare, canShareSend, on
           <Item label={blocked ? "Unblock this climb" : "Block this climb"} onPress={() => { void setTag(climb.uuid, "~block", !blocked); onClose(); }} />
           <Item label="Share image" onPress={() => { onClose(); onShare("climb"); }} />
           <Item label="Measure on the board" onPress={() => { onClose(); onMeasure(); }} />
+          <Item label="Similar climbs" onPress={() => { onClose(); onSimilar(); }} />
+          <Item label={project ? "Remove from projects" : "Add to projects"} onPress={() => { void (async () => { try { await toggleProject(); onClose(); } catch { setNote("Couldn't save that project."); } })(); }} />
 {canShareSend && <Item label="Share your send" onPress={() => { onClose(); onShare("send"); }} />}
           {others.length > 0 && <Item label="Show on another board" onPress={() => setMode("boards")} />}
           {!local && <Item label="Report" onPress={() => setMode("report")} />}

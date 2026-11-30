@@ -123,6 +123,11 @@ export default function Outside() {
           </View>
         ) : <Text v="caption" style={{ marginTop: 6 }}>Sent on the first try.</Text>}
 
+        <SectionLabel>Tags</SectionLabel>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {STYLE_TAGS.map((t) => <Chip key={t} label={t} selected={draft.tags.includes(t)} onPress={() => toggleTag(t)} />)}
+        </View>
+
         <SectionLabel>Wall angle</SectionLabel>
         <Slider<WallStyleId> label="Wall angle" stops={WALL_STOPS} value={draft.wall} onChange={(w) => patch({ wall: w })} unsetText="Pick the closest" />
         <Text v="caption" style={{ marginTop: 4 }}>{wall ? wall.hint : "Pick the closest."}</Text>
@@ -144,11 +149,6 @@ export default function Outside() {
             accessibilityLabel="Link" autoCapitalize="none" autoCorrect={false} keyboardType="url" style={{ ...input, marginTop: 8 }} />
         ) : null}
         {outdoor && openable ? <LinkButton label="Open link" icon="share" external onPress={() => void Linking.openURL(openable)} style={{ marginTop: 4 }} /> : null}
-
-        <SectionLabel>Style</SectionLabel>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {STYLE_TAGS.map((t) => <Chip key={t} label={t} selected={draft.tags.includes(t)} onPress={() => toggleTag(t)} />)}
-        </View>
 
         <SectionLabel>Notes</SectionLabel>
         <TextInput value={draft.note} onChangeText={(note) => patch({ note })} placeholder="Beta, how it felt (optional)" placeholderTextColor={c.placeholder} multiline accessibilityLabel="Notes"

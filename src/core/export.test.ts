@@ -39,9 +39,9 @@ describe("logbookCsv", () => {
 
   it("adds roped climbs with their own grade columns, kept apart from the V grade columns", () => {
     const roped: RopedLog[] = [
-      { id: "r1", style: "sport", setting: "outdoor", name: "Slab, Happy", venue: "Index", link: "https://thecrag.com/r", gradeSystem: "yds", gradeLabel: "5.10c", grade: 13, result: "redpoint", attempts: 3, lengthM: 24.5, pitches: 2, note: "=hard", climbedAt: "2026-10-29 09:00:00" },
-      { id: "r2", style: "autobelay", setting: "indoor", name: "", venue: "", link: "", gradeSystem: "french", gradeLabel: "6a", grade: 12, result: "redpoint", attempts: 6, lengthM: null, pitches: 1, note: "", climbedAt: "2026-10-27 09:00:00" },
-      { id: "r3", style: "trad", setting: "outdoor", name: "", venue: "", link: "", gradeSystem: "yds", gradeLabel: "5.11a", grade: 15, result: "fell", attempts: 1, lengthM: null, pitches: 1, note: "", climbedAt: "2026-10-26 09:00:00" },
+      { id: "r1", style: "sport", setting: "outdoor", name: "Slab, Happy", venue: "Index", link: "https://thecrag.com/r", gradeSystem: "yds", gradeLabel: "5.10c", grade: 13, result: "redpoint", attempts: 3, tags: [], lengthM: 24.5, pitches: 2, note: "=hard", climbedAt: "2026-10-29 09:00:00" },
+      { id: "r2", style: "autobelay", setting: "indoor", name: "", venue: "", link: "", gradeSystem: "french", gradeLabel: "6a", grade: 12, result: "redpoint", attempts: 6, tags: [], lengthM: null, pitches: 1, note: "", climbedAt: "2026-10-27 09:00:00" },
+      { id: "r3", style: "trad", setting: "outdoor", name: "", venue: "", link: "", gradeSystem: "yds", gradeLabel: "5.11a", grade: 15, result: "fell", attempts: 1, tags: [], lengthM: null, pitches: 1, note: "", climbedAt: "2026-10-26 09:00:00" },
     ];
     const lines = logbookCsv([e()], g, [], undefined, roped).split("\r\n");
     expect(lines).toHaveLength(6);
@@ -54,7 +54,7 @@ describe("logbookCsv", () => {
 });
 
 describe("exportJson", () => {
-  const base = { now: new Date("2026-10-31T12:00:00Z"), user: { id: 7, username: "n" }, range: "all" as const, circuits: [], offBoard: [], roped: [], training: [], goals: [], profile: null, tests: [], plans: [], dayNotes: [], litHistory: [], moon: EMPTY_MOON, spaces: EMPTY_SPACES, preferences: EMPTY_PREFS, liked: ["b", "a"], blocked: [], boards: [], gradeOf: g };
+  const base = { now: new Date("2026-10-31T12:00:00Z"), user: { id: 7, username: "n" }, range: "all" as const, circuits: [], offBoard: [], roped: [], projects: [], training: [], goals: [], profile: null, tests: [], plans: [], dayNotes: [], litHistory: [], moon: EMPTY_MOON, spaces: EMPTY_SPACES, preferences: EMPTY_PREFS, liked: ["b", "a"], blocked: [], boards: [], gradeOf: g };
   it("round-trips the logbook with grades, drops the pending flag, and sorts tag lists", () => {
     const parsed = JSON.parse(exportJson({ ...base, logbook: [{ ...e(), pending: true }] }));
     expect(parsed.logbook[0]).toMatchObject({ climbName: "Masquerade", grade_v: "V3" });

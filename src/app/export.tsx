@@ -21,6 +21,7 @@ import { MOON, startLocalAccount } from "../state/moonboard";
 import { refreshSpaces } from "../state/spaces";
 import { useOutside, useOutsideLogs } from "../state/outside";
 import { useRoped, useRopedLogs } from "../state/roped";
+import { useProjects, useProjectsStore } from "../state/projects";
 import { useTraining, useTrainingStore } from "../state/training";
 import { useGoals, useGoalsStore } from "../state/goals";
 import { usePlanner, usePlannerStore } from "../state/planner";
@@ -52,6 +53,7 @@ export default function Export() {
   const boards = useData((d) => d.boards);
   const offBoard = useOutsideLogs();
   const roped = useRopedLogs();
+  const projects = useProjects();
   const training = useTraining();
   const goals = useGoals();
   const planner = usePlanner();
@@ -85,7 +87,7 @@ export default function Export() {
         const spaces = await exportSpaces(await getLocalDb());
         const { holdTags, boardScales, watch } = await localBackupExtras();
         body = exportJson({
-          now, user: { id: userId, username }, range: "all", logbook, circuits, offBoard, roped, training, goals, profile: planner.profile, tests: planner.tests, plans: planner.plans, dayNotes, holdTags, boardScales, watch, litHistory, moon, spaces, preferences: preferencesOf(state), liked, blocked, boards, gradeOf,
+          now, user: { id: userId, username }, range: "all", logbook, circuits, offBoard, roped, projects, training, goals, profile: planner.profile, tests: planner.tests, plans: planner.plans, dayNotes, holdTags, boardScales, watch, litHistory, moon, spaces, preferences: preferencesOf(state), liked, blocked, boards, gradeOf,
         });
       }
       const file = new File(Paths.cache, exportFileName(format, now, username));
@@ -128,6 +130,7 @@ export default function Export() {
       if (Object.keys(prefs.angles).length) useStore.setState((s) => ({ angles: { ...s.angles, ...prefs.angles } }));
       await useOutside.getState().load();
       await useRoped.getState().load();
+      await useProjectsStore.getState().load();
       await useTrainingStore.getState().load();
       await useGoalsStore.getState().load();
       await usePlannerStore.getState().load();

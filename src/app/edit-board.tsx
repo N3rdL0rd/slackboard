@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as repo from "../core/repo";
 import { getDb } from "../data/sqlite";
 import { removeBoard, updateBoard } from "../state/boards";
+import { setLabel } from "../core/boards";
 import { getProvider } from "../providers";
 import { useData } from "../state/data";
 import { surveyBoardId } from "../core/holdSurvey";
@@ -81,7 +82,7 @@ export default function EditBoard() {
         {local ? <Text v="caption">Its setup and angle are fixed. To use a different one, add another board.</Text> : <>
         <Text v="section" style={{ marginTop: 8 }}>Hold sets</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {sets.map((s) => <Chip key={s.id} label={s.name} selected={picked.includes(s.id)} onPress={() => setPicked((p) => (p.includes(s.id) ? p.filter((x) => x !== s.id) : [...p, s.id]))} />)}
+          {sets.map((s) => <Chip key={s.id} label={setLabel(s.name)} selected={picked.includes(s.id)} onPress={() => setPicked((p) => (p.includes(s.id) ? p.filter((x) => x !== s.id) : [...p, s.id]))} />)}
         </View>
         <Text v="section" style={{ marginTop: 8 }}>Angle</Text>
         <Segmented options={[{ value: "adj", label: "Adjustable" }, { value: "fix", label: "Fixed" }]} value={adjustable ? "adj" : "fix"} onChange={(v) => setAdjustable(v === "adj")} />

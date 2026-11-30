@@ -9,7 +9,7 @@ import type { Db } from "./db";
  * The key of the full backup file that carries a table's records, or `"none"` for a table that is not backed up (with the reason in a
  * comment next to it). A test checks every table names a section the backup really has, so a new table cannot be forgotten.
  */
-export type BackupSection = "circuits" | "offBoard" | "roped" | "training" | "goals" | "plans" | "dayNotes" | "holdTags" | "boardScales" | "watch" | "litHistory" | "spaces" | "none";
+export type BackupSection = "circuits" | "offBoard" | "roped" | "projects" | "training" | "goals" | "plans" | "dayNotes" | "holdTags" | "boardScales" | "watch" | "litHistory" | "spaces" | "none";
 
 /** A table in the local database. `clearable` tables are emptied when the user removes their data (signs out everywhere). */
 export interface LocalTable {
@@ -97,6 +97,13 @@ CREATE TABLE IF NOT EXISTS l_watch_labels (id TEXT PRIMARY KEY, session TEXT NOT
 CREATE TABLE IF NOT EXISTS l_watch_batches (id INTEGER PRIMARY KEY AUTOINCREMENT, session TEXT NOT NULL, kind TEXT NOT NULL, received_at INTEGER NOT NULL, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, count INTEGER NOT NULL, dropped INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS l_watch_batches_session ON l_watch_batches (session);
 CREATE INDEX IF NOT EXISTS l_watch_labels_session ON l_watch_labels (session);
+`;
+
+/** Character tags for roped climbs, and the user's project list. Both are the user's own data, kept on sign-out and in the backup. */
+const V11 = `
+ALTER TABLE l_roped_logs ADD COLUMN tags TEXT NOT NULL DEFAULT '[]';
+CREATE TABLE IF NOT EXISTS l_projects (id TEXT PRIMARY KEY, kind TEXT NOT NULL, provider TEXT NOT NULL, climb_id TEXT NOT NULL, name TEXT NOT NULL, grade_label TEXT NOT NULL, grade_value REAL NOT NULL, grade_system TEXT NOT NULL, angle INTEGER, venue TEXT NOT NULL, note TEXT NOT NULL, created_at TEXT NOT NULL, done_at TEXT);
+CREATE UNIQUE INDEX IF NOT EXISTS l_projects_ref ON l_projects (kind, provider, climb_id);
 `;
 
 export const LOCAL_MIGRATIONS: LocalMigration[] = [
@@ -188,6 +195,14 @@ export const LOCAL_MIGRATIONS: LocalMigration[] = [
       { name: "l_watch_batches", clearable: false, backup: "none" },
     ],
     up: (db) => db.exec(V10),
+  },
+  {
+    version: 11,
+    tables: [
+      // Projects are the user's own ticklist: kept on sign-out and carried in the backup.
+      { name: "l_projects", clearable: false, backup: "projects" },
+    ],
+    up: (db) => db.exec(V11),
   },
 ];
 
