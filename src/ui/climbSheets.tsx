@@ -96,10 +96,16 @@ export function BoardSheet({ visible, onClose }: { visible: boolean; onClose: ()
             })}
           </View>
         ))}
+        <Tap accessibilityRole="button" onPress={() => { onClose(); router.push("/lit-history"); }}
+          style={{ padding: 14, borderRadius: r.card, backgroundColor: c.card, borderWidth: 1, borderColor: c.line, marginBottom: 10 }}>
+          <Text v="bodyStrong">Lit history</Text>
+          <Text v="caption">Climbs you have lit on any board</Text>
+        </Tap>
         {current?.serial ? (
           <Tap accessibilityRole="button" onPress={() => { onClose(); router.push("/recently-lit"); }}
             style={{ padding: 14, borderRadius: r.card, backgroundColor: c.card, borderWidth: 1, borderColor: c.line, marginBottom: 10 }}>
             <Text v="bodyStrong">Recently lit on {current.name}</Text>
+            <Text v="caption">What climbers have lit on this controller</Text>
           </Tap>
         ) : null}
         <Tap accessibilityRole="button" onPress={() => { onClose(); router.push("/add-board"); }}
