@@ -140,7 +140,7 @@ export default function You() {
         <View style={{ gap: 8 }}>
           <Text v="section">Your climbing</Text>
           <YourRow icon="rope" title="Circuits" sub={`${circuits.length} ${circuits.length === 1 ? "list" : "lists"}`} onPress={() => router.push("/circuits")} />
-          {canSet ? <YourRow icon="edit" title="Drafts you set" sub="Climbs you set" onPress={() => router.push("/drafts")} /> : null}
+          {canSet ? <YourRow icon="edit" title="Drafts" sub="Not published yet" onPress={() => router.push("/drafts")} /> : null}
         </View>
 
         {!settings.trainTab ? (
