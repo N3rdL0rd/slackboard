@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/BarlowCondensed_700Bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -391,11 +391,11 @@
 
     <div class="flow">
       <ul class="board-tiles" aria-label="Boards it works with">
-        <li style="--board: #EDEBE4"><div><p class="tile-name"><i class="dot"></i>Tension Board</p><p class="tile-meta">TB1 and TB2 · adjustable 0 to 70°</p></div></li>
-        <li style="--board: #A3ABA9"><div><p class="tile-name"><i class="dot"></i>Decoy Board</p><p class="tile-meta">Adjustable 0 to 65°</p></div></li>
-        <li style="--board: #6F7A7D"><div><p class="tile-name"><i class="dot"></i>Grasshopper Board</p><p class="tile-meta">Adjustable -5 to 60°</p></div></li>
-        <li style="--board: #C9A227"><div><p class="tile-name"><i class="dot"></i>Kilter Board</p><p class="tile-meta">Original and Homewall · browse and log on your phone</p></div></li>
-        <li style="--board: #3A454A"><div><p class="tile-name"><i class="dot"></i>MoonBoard</p><p class="tile-meta">11 x 18 grid · works without an account</p></div></li>
+        <li style="--board: #EDEBE4"><div><p class="tile-name"><i class="dot"></i>Tension Board</p></div></li>
+        <li style="--board: #A3ABA9"><div><p class="tile-name"><i class="dot"></i>Decoy Board</p></div></li>
+        <li style="--board: #6F7A7D"><div><p class="tile-name"><i class="dot"></i>Grasshopper Board</p></div></li>
+        <li style="--board: #C9A227"><div><p class="tile-name"><i class="dot"></i>Kilter Board</p></div></li>
+        <li style="--board: #3A454A"><div><p class="tile-name"><i class="dot"></i>MoonBoard</p></div></li>
       </ul>
 
       <svg class="merge" viewBox="0 0 120 320" aria-hidden="true" preserveAspectRatio="none">
@@ -417,11 +417,11 @@
         <ul class="legend" aria-label="Sends by board">
           <li><i style="background:#EDEBE4"></i>Tension</li><li><i style="background:#A3ABA9"></i>Decoy</li><li><i style="background:#6F7A7D"></i>Grasshopper</li><li><i style="background:#3A454A"></i>MoonBoard</li>
         </ul>
-        <p class="panel-foot">Sends by board. A V4 on any of them counts the same.</p>
+        <p class="panel-foot">Sends by board.</p>
       </div>
     </div>
 
-    <p class="cross-foot">Also works with So iLL, Touchstone and Aurora Board. Boards at the same gym group together, and circuits can hold climbs from any board. Each brand keeps its own account; the combining happens on your phone. Kilter logs stay on your phone; write-back to Kilter is not supported.</p>
+    <p class="cross-foot">Also works with So iLL, Touchstone and Aurora Board. Kilter logs stay on your phone and don't sync back to Kilter.</p>
   </section>
 
   <section class="band" id="features" aria-labelledby="features-title">
@@ -430,22 +430,22 @@
       <article class="card a-green">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M5 12h14M5 19h9"/></svg>
         <h3>Log every climb</h3>
-        <p>Board sends, gym problems, outdoor boulders and roped routes: sport, trad, top rope and autobelay, in YDS or French. Repeat a recent climb in one tap. Everything saves on your phone and works without a signal.</p>
+        <p>Board sends, gym and outdoor boulders, and roped routes, all in one log.</p>
       </article>
       <article class="card a-blue">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>
         <h3>See your progress</h3>
-        <p>Working grade, grade pyramid, flash rate and streaks, with a weekly review and a year in review. Roped grades keep their own scale, or set your own equivalence (5.11c = V4 to start) and roped sends count toward your boulder working grade.</p>
+        <p>Your working grade, grade pyramid and streaks across everything you climb, with a review every week.</p>
       </article>
       <article class="card a-amber">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
         <h3>Get suggestions</h3>
-        <p>Climbs picked from your own history across every board: finish what you tried, warm up, work at your level, push past your best, or try a different wall angle. At the gym, it suggests what style of problem to try next.</p>
+        <p>Climbs picked from your own history, from warm-ups to your next grade.</p>
       </article>
       <article class="card a-pink">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM12 9v4l2 1M9 2h6"/></svg>
         <h3>Train with a plan</h3>
-        <p>Build a climb workout on the board, or follow a 6 to 12 week plan built from your logs and tests, placed around your climbing days and adjusted after each session. Hangboard sessions count down for you, and goals track what you log. Rules of thumb, not medical advice.</p>
+        <p>Sessions planned around your climbing days that adjust as you go.</p>
       </article>
     </div>
   </section>
@@ -453,9 +453,9 @@
   <section class="yours" id="yours" aria-labelledby="yours-title">
     <h2 id="yours-title">Your data</h2>
     <div class="three">
-      <div><h3>Stored on your phone</h3><p>Your climbs and logs live in a database on your phone and work without a signal. Sign-in tokens stay in the phone's keystore.</p></div>
-      <div><h3>No tracking</h3><p>No analytics, no ads, and no Slackboard account. It talks to the service of the board you sign in to. The only other requests are the gym map's tiles and board photos.</p></div>
-      <div><h3>Open source</h3><p>MIT licensed. Back everything up to one file and restore it, or export your logbook as a spreadsheet.</p></div>
+      <div><h3>Stored on your phone</h3><p>Your climbs live on your phone and work without a signal. Back them up to one file or export a spreadsheet.</p></div>
+      <div><h3>No tracking</h3><p>No analytics, no ads and no Slackboard account. Apart from map tiles, the app only talks to your board's service.</p></div>
+      <div><h3>Open source</h3><p>MIT licensed, with the full source on GitHub.</p></div>
     </div>
     <p class="center"><a class="btn btn-primary" href="https://github.com/N3rdL0rd/slackboard">Read the code</a></p>
   </section>
