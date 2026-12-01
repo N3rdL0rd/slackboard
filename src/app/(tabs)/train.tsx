@@ -6,7 +6,8 @@ import { dayOf } from "../../core/days";
 import { dayTitle } from "../../core/logTimeline";
 import { entryName, entryText } from "../../core/training";
 import { planActions, useCurrentPlan, usePlanner, usePlannerStore } from "../../state/planner";
-import { useStore } from "../../state/store";
+import { useBoard, useStore } from "../../state/store";
+import { getProvider } from "../../providers";
 import { useToday } from "../../state/today";
 import { useTraining } from "../../state/training";
 import { Icon } from "../../ui/Icon";
@@ -28,6 +29,8 @@ export default function Train() {
   const units = useStore((s) => s.settings.units);
   const today = useToday();
   const plan = useCurrentPlan();
+  const board = useBoard();
+  const caps = getProvider(board?.spec.provider).capabilities;
   const { profile, loaded } = usePlanner();
   const actions = planActions();
   const [menu, setMenu] = useState(false);
@@ -82,6 +85,7 @@ export default function Train() {
               <View style={{ flex: 1 }}><Button variant="secondary" label="Exercises" onPress={() => router.push("/exercises")} /></View>
               <View style={{ flex: 1 }}><Button variant="secondary" label="Interval timer" onPress={() => router.push("/timer")} /></View>
             </View>
+            {caps.workouts ? <LinkButton label="Climb workouts" icon="climb" onPress={() => router.push("/climb-workouts")} /> : null}
             {!plan ? <LinkButton label="Build me a plan" icon="chevR" onPress={() => router.push("/plan-setup")} /> : null}
           </>
         ) : null}
