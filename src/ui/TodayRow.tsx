@@ -50,7 +50,7 @@ export function TodayRow() {
         {goalLine ? (
           <Tap accessibilityRole="button" accessibilityLabel={`${goalLine.title}. ${goalLine.summary}. Open goals`} onPress={() => router.push("/goals")} style={{ flex: 1, minHeight: 44, justifyContent: "center", gap: 3 }}>
             <Text v="bodyStrong" numberOfLines={1} style={{ fontSize: 14, lineHeight: 18 }}>{goalLine.title}</Text>
-            <Text v="caption" numberOfLines={1}>{goalLine.summary}</Text>
+            <Text v="caption" numberOfLines={1} style={{ marginTop: -2, marginBottom: 2 }}>{goalLine.summary}</Text>
             <View style={{ height: 4, borderRadius: 2, backgroundColor: c.raised, overflow: "hidden" }}>
               <View style={{ width: `${Math.round(goalLine.progress * 100)}%`, height: 4, backgroundColor: c.text }} />
             </View>
