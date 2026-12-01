@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, PanResponder, Pressable, View } from "react-native";
 import Svg, { Circle, G, Line, Path, Text as SvgText } from "react-native-svg";
 import { angleAt, centreOf, dialPitch, directionOf, dragStep, nearestAngle, rotationFor } from "../core/angleDial";
@@ -41,12 +41,8 @@ export function AngleDial({ angles, value, onChange }: { angles: number[]; value
   const cur = useRef(rotationFor(value, centre, k));
   useEffect(() => { const id = rot.addListener(({ value: v }) => { cur.current = v; }); return () => rot.removeListener(id); }, [rot]);
 
-  // The finger is tracked by screen position against the dial's measured centre: `locationX/Y` is relative to whatever view the
-  // touch landed on, and jumps when that changes.
-  const box = useRef<ComponentRef<typeof View>>(null);
-  const centrePx = useRef({ x: 0, y: 0 });
+  // Every child of the dial is pointer-events none, so locationX/Y is always relative to this fixed-size view.
   const lastDirection = useRef(0);
-  const ready = useRef(false);
   const atLimit = useRef(false);
   const pan = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => true,
@@ -54,22 +50,12 @@ export function AngleDial({ angles, value, onChange }: { angles: number[]; value
     onPanResponderTerminationRequest: () => false,
     onPanResponderGrant: (e) => {
       dragging.current = true;
-      ready.current = false;
       atLimit.current = false;
-      const { pageX, pageY } = e.nativeEvent;
-      rot.stopAnimation((v) => {
-        cur.current = v;
-        box.current?.measureInWindow((x, y, w, h) => {
-          centrePx.current = { x: x + w / 2, y: y + h / 2 };
-          lastDirection.current = directionOf(pageX, pageY, centrePx.current.x, centrePx.current.y);
-          ready.current = true;
-        });
-      });
+      lastDirection.current = directionOf(e.nativeEvent.locationX, e.nativeEvent.locationY, MID, MID);
     },
     onPanResponderMove: (e) => {
-      if (!ready.current) return;
       const L = live.current;
-      const dir = directionOf(e.nativeEvent.pageX, e.nativeEvent.pageY, centrePx.current.x, centrePx.current.y);
+      const dir = directionOf(e.nativeEvent.locationX, e.nativeEvent.locationY, MID, MID);
       const step = dragStep(cur.current, lastDirection.current, dir, { min: L.lo, max: L.hi, centre: L.centre, pitch: L.k });
       lastDirection.current = step.direction;
       cur.current = step.rotation;
@@ -81,13 +67,12 @@ export function AngleDial({ angles, value, onChange }: { angles: number[]; value
     },
     onPanResponderRelease: () => {
       dragging.current = false;
-      ready.current = false;
       const L = live.current;
       const a = nearestAngle(L.sorted, angleAt(cur.current, L.centre, L.k));
       show(a); snapTo(a);
       L.onChange(a);
     },
-    onPanResponderTerminate: () => { dragging.current = false; ready.current = false; snapTo(shownRef.current); },
+    onPanResponderTerminate: () => { dragging.current = false; snapTo(shownRef.current); },
   })).current;
 
   const step = (dir: number) => {
@@ -107,7 +92,7 @@ export function AngleDial({ angles, value, onChange }: { angles: number[]; value
       <View accessible accessibilityRole="adjustable" accessibilityLabel="Board angle" accessibilityValue={{ text: `${shown} degrees` }}
         accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
         onAccessibilityAction={(e) => step(e.nativeEvent.actionName === "increment" ? 1 : -1)}
-        ref={box} collapsable={false} style={{ width: SIZE, height: SIZE }} {...pan.panHandlers}>
+        style={{ width: SIZE, height: SIZE }} {...pan.panHandlers}>
         <Animated.View pointerEvents="none" style={{ position: "absolute", width: SIZE, height: SIZE, transform: [{ rotate: spin }] }}>
           <Svg width={SIZE} height={SIZE}>
             <Circle cx={MID} cy={MID} r={RIM + 6} fill={c.card} stroke={c.lineStrong} strokeWidth={2} />
