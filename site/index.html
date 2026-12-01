@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>slackboard: one logbook for every climbing board</title>
-<meta name="description" content="A free, open-source climbing app for Tension, Decoy, Grasshopper, So iLL, Touchstone, Aurora, Kilter and MoonBoard. Log your sends once and see your stats across every board you climb on.">
+<title>slackboard: one logbook for every climb</title>
+<meta name="description" content="A free, open-source climbing logbook for board sends, gym and outdoor boulders, and roped routes. Works with Tension, Decoy, Grasshopper, So iLL, Touchstone, Aurora, Kilter and MoonBoard.">
 <meta name="theme-color" content="#121618">
-<meta property="og:title" content="slackboard: one logbook for every climbing board">
+<meta property="og:title" content="slackboard: one logbook for every climb">
 <meta property="og:url" content="https://n3rdl0rd.github.io/slackboard/">
 <link rel="canonical" href="https://n3rdl0rd.github.io/slackboard/">
-<meta property="og:description" content="A free, open-source climbing app for Tension, Decoy, Grasshopper, So iLL, Touchstone, Aurora, Kilter and MoonBoard. Your climbs stay on your phone.">
+<meta property="og:description" content="A free, open-source climbing logbook for board sends, gym and outdoor boulders, and roped routes. Your climbs stay on your phone.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://n3rdl0rd.github.io/slackboard/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/BarlowCondensed_700Bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -315,9 +315,9 @@
   <a class="brand" href="#top" aria-label="slackboard, home"><svg class="wm" aria-hidden="true"><use href="#wordmark"/></svg></a>
   <nav aria-label="Main">
     <a href="#boards">Boards</a>
-    <a href="#download">Download</a>
     <a href="#features">Features</a>
     <a href="#yours">Your data</a>
+    <a href="#download">Download</a>
     <a class="btn btn-small" href="https://github.com/N3rdL0rd/slackboard">GitHub</a>
   </nav>
 </header>
@@ -328,11 +328,8 @@
   <section class="hero" id="top">
     <div class="hero-copy">
       <p class="eyebrow">Less tension. More sending.</p>
-      <h1>One logbook for <span class="gold">every climbing board.</span></h1>
-      <ul class="pills" aria-label="Boards it works with">
-        <li>Tension</li><li>Decoy</li><li>Grasshopper</li><li>MoonBoard</li>
-      </ul>
-      <p class="lede">Slackboard is a free, open-source app for climbing boards. Log your sends once and see your stats across every board you climb on.</p>
+      <h1>One logbook for <span class="gold">every climb.</span></h1>
+      <p class="lede">Slackboard is a free, open-source logbook for board sends, gym and outdoor boulders, and roped routes. It lights up your board over Bluetooth and tracks your progress across all of it.</p>
       <div class="cta">
         <a class="btn btn-primary" href="#download">Download the app</a>
         <a class="btn btn-ghost" href="https://github.com/N3rdL0rd/slackboard">Browse the source</a>
@@ -424,18 +421,48 @@
       </div>
     </div>
 
-    <ul class="points">
-      <li><h3>One set of stats</h3><p>Grades from every board are converted to one scale, so your progress and working grade cover all of them.</p></li>
-      <li><h3>Suggestions from all boards</h3><p>Suggested climbs come from every board you use, and no single board fills more than about 60% of the list.</p></li>
-      <li><h3>Circuits with any climb</h3><p>A circuit can hold climbs from any board. Climbs a board's service can't store stay on your phone.</p></li>
-      <li><h3>Quick board switching</h3><p>Boards in the same place are grouped, and each one keeps its own angle and filters.</p></li>
-    </ul>
-    <p class="cross-foot">Also works with So iLL, Touchstone and Aurora Board. Each brand keeps its own account, and nothing is shared between services: the combining happens on your phone. MoonBoard works without an account. Kilter logs made here stay on your phone; write-back to Kilter is not supported.</p>
+    <p class="cross-foot">Also works with So iLL, Touchstone and Aurora Board. Boards at the same gym group together, and circuits can hold climbs from any board. Each brand keeps its own account; the combining happens on your phone. Kilter logs stay on your phone; write-back to Kilter is not supported.</p>
+  </section>
+
+  <section class="band" id="features" aria-labelledby="features-title">
+    <h2 id="features-title">What it does</h2>
+    <div class="grid">
+      <article class="card a-green">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M5 12h14M5 19h9"/></svg>
+        <h3>Log every climb</h3>
+        <p>Board sends, gym problems, outdoor boulders and roped routes: sport, trad, top rope and autobelay, in YDS or French. Repeat a recent climb in one tap. Everything saves on your phone and works without a signal.</p>
+      </article>
+      <article class="card a-blue">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>
+        <h3>See your progress</h3>
+        <p>Working grade, grade pyramid, flash rate and streaks, with a weekly review and a year in review. Roped grades keep their own scale, or set your own equivalence (5.11c = V4 to start) and roped sends count toward your boulder working grade.</p>
+      </article>
+      <article class="card a-amber">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+        <h3>Get suggestions</h3>
+        <p>Climbs picked from your own history across every board: finish what you tried, warm up, work at your level, push past your best, or try a different wall angle. At the gym, it suggests what style of problem to try next.</p>
+      </article>
+      <article class="card a-pink">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM12 9v4l2 1M9 2h6"/></svg>
+        <h3>Train with a plan</h3>
+        <p>Build a climb workout on the board, or follow a 6 to 12 week plan built from your logs and tests, placed around your climbing days and adjusted after each session. Hangboard sessions count down for you, and goals track what you log. Rules of thumb, not medical advice.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="yours" id="yours" aria-labelledby="yours-title">
+    <h2 id="yours-title">Your data</h2>
+    <div class="three">
+      <div><h3>Stored on your phone</h3><p>Your climbs and logs live in a database on your phone and work without a signal. Sign-in tokens stay in the phone's keystore.</p></div>
+      <div><h3>No tracking</h3><p>No analytics, no ads, and no Slackboard account. It talks to the service of the board you sign in to. The only other requests are the gym map's tiles and board photos.</p></div>
+      <div><h3>Open source</h3><p>MIT licensed. Back everything up to one file and restore it, or export your logbook as a spreadsheet.</p></div>
+    </div>
+    <p class="center"><a class="btn btn-primary" href="https://github.com/N3rdL0rd/slackboard">Read the code</a></p>
   </section>
 
   <section class="band" id="download" aria-labelledby="download-title">
     <h2 id="download-title">Get the app</h2>
-    <div class="grid two">
+    <div class="grid">
       <article class="card a-green">
         <h3>Android</h3>
         <p>Download the latest nightly build. It comes as a zip: unzip it and open the .apk to install. Your phone may ask you to allow installs from your browser.</p>
@@ -449,82 +476,6 @@
       </article>
     </div>
     <p class="small">Nightly builds come from the latest code and can be unstable. You can also <a class="link" href="https://github.com/N3rdL0rd/slackboard/blob/main/docs/BUILDING.md">build it yourself</a>.</p>
-  </section>
-
-  <section class="band" id="features" aria-labelledby="features-title">
-    <h2 id="features-title">Everything it does</h2>
-    <div class="grid">
-      <article class="card a-blue">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20 L9.5 8 L13 14 L16 9.5 L21 20 Z"/></svg>
-        <h3>See the board</h3>
-        <p>Board photos from your board's own service, mirrored boards, multi-frame routes with playback, pinch to zoom, and swipe to the next climb.</p>
-      </article>
-      <article class="card a-green">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z"/></svg>
-        <h3>Light up the board</h3>
-        <p>Send any climb to your board over Bluetooth, with auto-connect and a tray that opens from the climb screen. Works with Tension and MoonBoard controllers; Decoy and Grasshopper use the same protocol.</p>
-      </article>
-      <article class="card a-amber">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M5 12h14M5 19h9"/></svg>
-        <h3>Log offline</h3>
-        <p>Sends and attempts are saved on your phone and uploaded when you are back online. Edit or delete them any time.</p>
-      </article>
-      <article class="card a-pink">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg>
-        <h3>Get suggestions</h3>
-        <p>Climbs picked from your own sends across all your boards: a warm-up, climbs at your level, one to reach for, and a target to try on the gym wall.</p>
-      </article>
-      <article class="card a-violet">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-        <h3>Set a climb</h3>
-        <p>Set your own boulders and routes, save drafts, publish, or copy someone else's climb as a starting point. MoonBoard problems are set locally.</p>
-      </article>
-      <article class="card a-lime">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-        <h3>Log gym and outdoor climbs</h3>
-        <p>Log gym problems and outdoor boulders with wall angle, style and grade, or repeat a recent one in a single tap. Pick any V grade from V0 up.</p>
-      </article>
-      <article class="card a-blue">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>
-        <h3>See your progress</h3>
-        <p>Working grade, hardest send, sends per week and a progression chart, with a widget on the Climb tab.</p>
-      </article>
-      <article class="card a-green">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/></svg>
-        <h3>Look back at what you lit</h3>
-        <p>Every climb you light up is kept in a lit history, by day and by board, so you can find that climb again.</p>
-      </article>
-      <article class="card a-amber">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
-        <h3>Circuits and workouts</h3>
-        <p>Build circuits with climbs from any board, follow people and browse theirs, and generate a workout from templates.</p>
-      </article>
-      <article class="card a-pink">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11ZM12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg>
-        <h3>Find your gym</h3>
-        <p>Pick your gym on a map and its board is added with the right size, holds and angle. Boards in the same place group together.</p>
-      </article>
-      <article class="card a-violet">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 13v6h14v-6"/></svg>
-        <h3>Share a climb</h3>
-        <p>Save a clean image of any climb, or a Flashed! card after a first-try send, with confetti for a new hardest grade.</p>
-      </article>
-      <article class="card a-lime">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM12 9v4l2 1M9 2h6"/></svg>
-        <h3>Training timer</h3>
-        <p>Rest and interval timers with a get-ready countdown, and haptic feedback on swipes, sends and the angle dial.</p>
-      </article>
-    </div>
-  </section>
-
-  <section class="yours" id="yours" aria-labelledby="yours-title">
-    <h2 id="yours-title">Your data</h2>
-    <div class="three">
-      <div><h3>Stored on your phone</h3><p>Your climbs and logs live in a database on your phone and work without a signal. Sign-in tokens stay in the phone's keystore.</p></div>
-      <div><h3>No tracking</h3><p>No analytics, no ads, and no Slackboard account. It talks to the service of the board you sign in to. The only other requests are the gym map's tiles and board photos.</p></div>
-      <div><h3>Open source</h3><p>MIT licensed. Back everything up to one file and restore it, or export your logbook as a spreadsheet.</p></div>
-    </div>
-    <p class="center"><a class="btn btn-primary" href="https://github.com/N3rdL0rd/slackboard">Read the code</a></p>
   </section>
 </main>
 
