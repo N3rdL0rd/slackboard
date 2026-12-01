@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/BarlowCondensed_700Bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -384,44 +384,26 @@
     </div>
   </section>
 
-  <section class="cross" id="boards" aria-labelledby="cross-title">
-    <p class="eyebrow">Climb on more than one board?</p>
-    <h2 id="cross-title">Your stats cover <span class="gold">every board.</span></h2>
-    <p class="cross-lede">If you climb on a board at home and another at the gym, Slackboard keeps one logbook for both.</p>
-
-    <div class="flow">
-      <ul class="board-tiles" aria-label="Boards it works with">
-        <li style="--board: #EDEBE4"><div><p class="tile-name"><i class="dot"></i>Tension Board</p></div></li>
-        <li style="--board: #A3ABA9"><div><p class="tile-name"><i class="dot"></i>Decoy Board</p></div></li>
-        <li style="--board: #6F7A7D"><div><p class="tile-name"><i class="dot"></i>Grasshopper Board</p></div></li>
-        <li style="--board: #C9A227"><div><p class="tile-name"><i class="dot"></i>Kilter Board</p></div></li>
-        <li style="--board: #3A454A"><div><p class="tile-name"><i class="dot"></i>MoonBoard</p></div></li>
-      </ul>
-
-      <svg class="merge" viewBox="0 0 120 320" aria-hidden="true" preserveAspectRatio="none">
-        <g fill="none" stroke-width="2.5" stroke-linecap="round">
-          <path d="M0 32 C60 32 60 160 120 160" stroke="#EDEBE4" vector-effect="non-scaling-stroke"/><path d="M0 96 C60 96 60 160 120 160" stroke="#A3ABA9" vector-effect="non-scaling-stroke"/>
-          <path d="M0 160 C60 160 60 160 120 160" stroke="#6F7A7D" vector-effect="non-scaling-stroke"/><path d="M0 224 C60 224 60 160 120 160" stroke="#C9A227" vector-effect="non-scaling-stroke"/>
-          <path d="M0 288 C60 288 60 160 120 160" stroke="#3A454A" vector-effect="non-scaling-stroke"/>
-        </g>
+  <section class="gym" id="boards" aria-labelledby="gym-title">
+    <div class="gym-copy">
+      <h2 id="gym-title">Every board at your gym, <span class="gold">in one place.</span></h2>
+      <p class="gym-lede">Pick your gym on the map and its boards are added together. Switching between them is one swipe.</p>
+      <p class="gym-brands">Works with Tension, Decoy, Grasshopper, So iLL, Touchstone, Aurora, Kilter and MoonBoard. Kilter logs stay on your phone and don't sync back to Kilter.</p>
+    </div>
+    <div class="map" aria-hidden="true">
+      <svg class="streets" viewBox="0 0 500 380" preserveAspectRatio="none">
+        <g stroke="#232A2E" stroke-width="14" fill="none" stroke-linecap="round"><path d="M-10 120 L520 90"/><path d="M-10 290 L520 260"/><path d="M140 -10 L170 400"/><path d="M360 -10 L330 400"/></g>
+        <g stroke="#1E2528" stroke-width="6" fill="none"><path d="M-10 200 L520 180"/><path d="M60 -10 L80 400"/><path d="M250 -10 L250 400"/><path d="M440 -10 L460 400"/></g>
       </svg>
-      <p class="merge-note" aria-hidden="true">= one logbook</p>
-
-      <div class="panel">
-        <div class="panel-top">
-          <span class="chip g-green">V4</span>
-          <span class="panel-note">V4 working grade, from every board</span>
-        </div>
-        <svg class="spark" viewBox="0 0 240 64" aria-hidden="true" preserveAspectRatio="none"><path d="M0 52 C20 50 30 46 48 44 S78 38 96 34 S130 30 150 22 S190 14 240 8" fill="none" stroke="#EDEBE4" stroke-width="3" stroke-linecap="round"/></svg>
-        <div class="split" aria-hidden="true"><i style="flex:46;background:#EDEBE4"></i><i style="flex:22;background:#A3ABA9"></i><i style="flex:18;background:#6F7A7D"></i><i style="flex:14;background:#3A454A"></i></div>
-        <ul class="legend" aria-label="Sends by board">
-          <li><i style="background:#EDEBE4"></i>Tension</li><li><i style="background:#A3ABA9"></i>Decoy</li><li><i style="background:#6F7A7D"></i>Grasshopper</li><li><i style="background:#3A454A"></i>MoonBoard</li>
-        </ul>
-        <p class="panel-foot">Sends by board.</p>
+      <p class="map-label">Gyms near you</p>
+      <i class="pin" style="left:22%;top:30%"></i><i class="pin" style="left:78%;top:20%"></i><i class="pin" style="left:30%;top:78%"></i>
+      <i class="pin on" style="left:48%;top:28%"></i>
+      <div class="map-pop">
+        <p class="map-gym">The Crimp Shed</p>
+        <p class="map-count">3 boards</p>
+        <ul><li>Tension Board 2 <span>40°</span></li><li>Kilter Board <span>45°</span></li><li>MoonBoard 2016 <span>40°</span></li></ul>
       </div>
     </div>
-
-    <p class="cross-foot">Also works with So iLL, Touchstone and Aurora Board. Kilter logs stay on your phone and don't sync back to Kilter.</p>
   </section>
 
   <section class="band" id="features" aria-labelledby="features-title">
