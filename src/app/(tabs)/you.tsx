@@ -1,67 +1,50 @@
-import { UpdateBanner } from "../../ui/UpdateBanner";
-import { usePermissions, useUserId, useUsername } from "../../state/useActive";
-import { getProvider } from "../../providers";
 import { useRouter } from "expo-router";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { boardColor } from "../../core/boards";
-import { circuitDisplayColor } from "../../core/circuits";
+import { weekStartDay } from "../../core/days";
+import { getProvider } from "../../providers";
 import { useData } from "../../state/data";
 import { useGoals } from "../../state/goals";
-import { useLitHistory } from "../../state/litHistory";
-import { useOutsideLogs } from "../../state/outside";
-import { useRopedLogs } from "../../state/roped";
 import { useProjects } from "../../state/projects";
 import { useProfile } from "../../state/social";
+import { commonLabel, useOverview } from "../../state/stats";
 import { useBoard, useStore } from "../../state/store";
+import { useActivities, useTodayInfo } from "../../state/today";
+import { usePermissions, useUserId, useUsername } from "../../state/useActive";
 import { Avatar } from "../../ui/Avatar";
-import { Icon } from "../../ui/Icon";
+import { Icon, type IconName } from "../../ui/Icon";
 import { IconButton, Tap } from "../../ui/parts";
+import { Dot } from "../../ui/StreakSheet";
 import { Text } from "../../ui/Text";
+import { UpdateBanner } from "../../ui/UpdateBanner";
 import { c, r } from "../../theme";
 
+/** You: who you are, how this week is going, your progress, and your own collections. */
 export default function You() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const me = useUserId();
   const username = useUsername();
-  const setBoard = useStore((s) => s.setBoard);
-  const boards = useData((d) => d.boards);
-  const circuits = useData((d) => d.circuits);
-  const logbook = useData((d) => d.logbook);
-  const outside = useOutsideLogs();
-  const roped = useRopedLogs();
-  const projects = useProjects();
-  const lit = useLitHistory();
-  const permissions = usePermissions();
+  const settings = useStore((s) => s.settings);
   const accounts = useStore((s) => s.accounts);
-  const blockedCount = useData((d) => d.blocked.size);
   const current = useBoard();
-  const { profile } = useProfile(me);
-
+  const circuits = useData((d) => d.circuits);
+  const projects = useProjects();
   const goals = useGoals();
-  const canSet = permissions.has("set_boulder") || permissions.has("set_route");
+  const permissions = usePermissions();
+  const { profile } = useProfile(me);
+  const info = useTodayInfo();
+  const activities = useActivities();
+  const overview = useOverview(8);
+
   const caps = getProvider(current?.spec.provider).capabilities;
-  const shortcuts: { label: string; value?: string; to: () => void }[] = [
-    { label: "Stats", to: () => router.push("/stats") },
-    { label: "Weekly review", to: () => router.push("/review") },
-    { label: "Year in review", to: () => router.push("/year-review") },
-    { label: "Goals", value: String(goals.filter((g) => g.status === "active").length), to: () => router.push("/goals") },
-    { label: "Projects", value: String(projects.length), to: () => router.push("/projects") },
-    { label: "Log", value: String(logbook.length), to: () => router.navigate("/log") },
-    { label: "Off-board climbs", value: String(outside.length), to: () => router.push("/off-board") },
-    { label: "Roped climbs", value: String(roped.length), to: () => router.push("/roped-climbs") },
-    { label: "Lit history", value: String(lit.length), to: () => router.push("/lit-history") },
-    { label: "Circuits", value: String(circuits.length), to: () => router.push("/circuits") },
-    ...(canSet ? [{ label: "Drafts you set", to: () => router.push("/drafts") }] : []),
-    ...(current?.serial && caps.litHistory ? [{ label: "Recently lit", to: () => router.push("/recently-lit") }] : []),
-    ...(caps.workouts ? [{ label: "Climb workouts", to: () => router.push("/climb-workouts") }] : []),
-    { label: "Interval timer", to: () => router.push("/timer") },
-    ...(blockedCount > 0 ? [{ label: "Blocked climbs", value: String(blockedCount), to: () => router.push("/blocked") }] : []),
-    ...(caps.leaderboards ? [{ label: "Leaderboards", to: () => router.push("/leaderboards") }] : []),
-    { label: "Accounts", value: String(Object.keys(accounts).length), to: () => router.push("/accounts") },
-    { label: "Export your data", to: () => router.push("/export") },
-  ];
+  const canSet = permissions.has("set_boulder") || permissions.has("set_route");
+  const display = settings.gradeDisplay;
+  const weekStart = weekStartDay(info.today);
+  const weekSessions = new Set(activities.filter((a) => a.day >= weekStart && a.day <= info.today).map((a) => a.day)).size;
+  const activeGoals = goals.filter((g) => g.status === "active").length;
+  const accountCount = Object.keys(accounts).length;
+  const working = overview.working != null ? `Working ${commonLabel(overview.working, display)}` : "No sends yet";
 
   return (
     <View style={{ flex: 1, backgroundColor: c.ground, paddingTop: insets.top }}>
@@ -69,70 +52,104 @@ export default function You() {
         <Text v="screenTitle" style={{ flex: 1 }}>You</Text>
         <IconButton icon="gear" label="Settings" onPress={() => router.push("/settings")} />
       </View>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: 24 }}>
+
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: 24 + insets.bottom }}>
+        {accountCount > 1 ? (
+          <Tap accessibilityRole="button" accessibilityLabel={`Multiple accounts. ${accountCount} signed in. Open accounts`} onPress={() => router.push("/accounts")}
+            style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: r.card, backgroundColor: c.card, borderWidth: 1, borderColor: c.line }}>
+            <Icon name="you" size={22} color={c.text} />
+            <View style={{ flex: 1, gap: 1 }}>
+              <Text v="bodyStrong">Multiple accounts</Text>
+              <Text v="secondary" numberOfLines={1}>{accountCount} signed in · @{username} active</Text>
+            </View>
+            <Icon name="chevR" size={20} color={c.muted} />
+          </Tap>
+        ) : null}
+
         <UpdateBanner />
-        <Tap accessibilityRole="button" accessibilityLabel="Your profile" onPress={() => me != null && router.push({ pathname: "/profile/[id]", params: { id: String(me) } })} style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-          <Avatar path={profile?.avatar} name={profile?.name || username} size={64} />
-          <View style={{ flex: 1 }}>
-            <Text v="climbName" numberOfLines={1}>{profile?.name || username}</Text>
-            <Text v="secondary">@{username}</Text>
-          </View>
-          <IconButton icon="edit" label="Edit profile" onPress={() => router.push("/edit-profile")} />
-        </Tap>
-        {profile && (
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <Stat label="Followers" value={profile.followers} onPress={() => router.push({ pathname: "/follows/[id]", params: { id: String(profile.id), type: "followers" } })} />
-            <Stat label="Following" value={profile.following} onPress={() => router.push({ pathname: "/follows/[id]", params: { id: String(profile.id), type: "followees" } })} />
-          </View>
-        )}
-        {profile && profile.followRequests > 0 && (
-          <Tap accessibilityRole="button" onPress={() => router.push("/activity")} style={{ padding: 14, borderRadius: r.card, backgroundColor: c.raised, borderWidth: 1, borderColor: c.lineStrong }}>
-            <Text v="bodyStrong">{profile.followRequests} follow {profile.followRequests === 1 ? "request" : "requests"}</Text>
-            <Text v="caption">Open Activity to accept or decline</Text>
+
+        <View style={{ gap: 14 }}>
+          <Tap accessibilityRole="button" accessibilityLabel="Your profile" onPress={() => me != null && router.push({ pathname: "/profile/[id]", params: { id: String(me) } })}
+            style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+            <Avatar path={profile?.avatar} name={profile?.name || username} size={64} />
+            <View style={{ flex: 1 }}>
+              <Text v="climbName" numberOfLines={1}>{profile?.name || username}</Text>
+              <Text v="secondary">@{username}</Text>
+            </View>
+            <IconButton icon="edit" label="Edit profile" onPress={() => router.push("/edit-profile")} />
           </Tap>
-        )}
+
+          {profile ? (
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <Stat label="Followers" value={profile.followers} onPress={() => router.push({ pathname: "/follows/[id]", params: { id: String(profile.id), type: "followers" } })} />
+              <Stat label="Following" value={profile.following} onPress={() => router.push({ pathname: "/follows/[id]", params: { id: String(profile.id), type: "followees" } })} />
+            </View>
+          ) : null}
+
+          {profile && profile.followRequests > 0 ? (
+            <Tap accessibilityRole="button" onPress={() => router.push("/activity")} style={{ padding: 14, borderRadius: r.card, backgroundColor: c.raised, borderWidth: 1, borderColor: c.lineStrong }}>
+              <Text v="bodyStrong">{profile.followRequests} follow {profile.followRequests === 1 ? "request" : "requests"}</Text>
+              <Text v="caption">Open Activity to accept or decline</Text>
+            </Tap>
+          ) : null}
+        </View>
 
         <View style={{ gap: 8 }}>
-          <Text v="section">My boards</Text>
-          {boards.map((b) => (
-            <Tap key={b.id} accessibilityRole="button" onPress={() => { setBoard(b.id); router.navigate("/"); }}
-              style={{ padding: 14, borderRadius: r.card, backgroundColor: c.card, borderWidth: 1, borderColor: b.id === current?.id ? c.text : c.line }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: boardColor(b.id) }} />
-                <View style={{ flex: 1 }}>
-                  <Text v="climbName">{b.name}</Text>
-                  <Text v="secondary">{b.spec.layoutName} · {b.spec.sizeName}</Text>
+          <Text v="section">This week</Text>
+          <Tap accessibilityRole="button" accessibilityLabel={`${info.goal?.title ?? "No active goal"}. Open goals`} onPress={() => router.push("/goals")}
+            style={{ padding: 14, borderRadius: r.card, backgroundColor: c.card, borderWidth: 1, borderColor: c.line, gap: 3 }}>
+            {info.goal ? (
+              <>
+                <Text v="bodyStrong" numberOfLines={1}>{info.goal.title}</Text>
+                <Text v="secondary" numberOfLines={1}>{info.goal.summary}</Text>
+                <View style={{ height: 5, borderRadius: 2.5, backgroundColor: c.raised, overflow: "hidden", marginTop: 5 }}>
+                  <View style={{ width: `${Math.round(info.goal.progress * 100)}%`, height: 5, backgroundColor: c.text }} />
                 </View>
-                <IconButton icon="edit" label={`Edit ${b.name}`} onPress={() => router.push({ pathname: "/edit-board", params: { uuid: b.id } })} />
-              </View>
-            </Tap>
-          ))}
-          <Tap accessibilityRole="button" onPress={() => router.push("/add-board")}
-            style={{ padding: 14, borderRadius: r.card, borderWidth: 1.5, borderStyle: "dashed", borderColor: c.lineStrong, alignItems: "center" }}>
-            <Text v="bodyStrong">Add a board</Text>
+              </>
+            ) : (
+              <>
+                <Text v="bodyStrong">No active goal</Text>
+                <Text v="secondary">Set one to keep a target in view.</Text>
+              </>
+            )}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 9 }}>
+              <Text v="bodyStrong" style={{ fontSize: 14 }}>{info.streak.current > 0 ? `${info.streak.current} ${info.streak.current === 1 ? "day" : "days"}` : "No streak yet"}</Text>
+              {info.streak.current > 0 ? (
+                <View style={{ flexDirection: "row", gap: 3 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  {info.dots.map((d) => <Dot key={d.day} mark={d.mark} size={7} />)}
+                </View>
+              ) : null}
+              <View style={{ flex: 1 }} />
+              <Text v="secondary" style={{ fontSize: 12 }}>{weekSessions} {weekSessions === 1 ? "session" : "sessions"}</Text>
+            </View>
           </Tap>
         </View>
 
         <View style={{ gap: 8 }}>
-          {shortcuts.map((s) => (
-            <Tap key={s.label} accessibilityRole="button" onPress={s.to} style={{ flexDirection: "row", alignItems: "center", padding: 14, borderRadius: r.card, backgroundColor: c.card, borderWidth: 1, borderColor: c.line }}>
-              <Text v="bodyStrong" style={{ flex: 1 }}>{s.label}</Text>
-              {s.value ? <Text v="secondary">{s.value}</Text> : null}
-              <Icon name="chevR" size={20} color={c.muted} />
-            </Tap>
-          ))}
-        </View>
-        {circuits.length > 0 && (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {circuits.slice(0, 6).map((ci) => (
-              <Tap key={ci.uuid} accessibilityRole="button" onPress={() => router.push({ pathname: "/circuit/[uuid]", params: { uuid: ci.uuid } })}
-                style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40, paddingHorizontal: 12, borderRadius: r.pill, backgroundColor: c.card, borderWidth: 1, borderColor: c.line }}>
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: circuitDisplayColor(ci.color) }} />
-                <Text v="bodyStrong" style={{ fontSize: 14 }}>{ci.name}</Text>
-              </Tap>
-            ))}
+          <Text v="section">Progress</Text>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <ProgressCard icon="chart" title="Stats" sub={working} onPress={() => router.push("/stats")} />
+            <ProgressCard icon="target" title="Goals" sub={activeGoals ? `${activeGoals} active` : "No active goals"} onPress={() => router.push("/goals")} />
           </View>
-        )}
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <ProgressCard icon="climb" title="Projects" sub="Working climbs" onPress={() => router.push("/projects")} />
+            <ProgressCard icon="calendar" title="Reviews" sub="Weekly · Yearly" onPress={() => router.push("/review")} />
+          </View>
+        </View>
+
+        <View style={{ gap: 8 }}>
+          <Text v="section">Your climbing</Text>
+          <YourRow icon="rope" title="Circuits" sub={`${circuits.length} ${circuits.length === 1 ? "list" : "lists"}`} onPress={() => router.push("/circuits")} />
+          {canSet ? <YourRow icon="edit" title="Drafts you set" sub="Climbs you set" onPress={() => router.push("/drafts")} /> : null}
+        </View>
+
+        {!settings.trainTab ? (
+          <View style={{ gap: 8 }}>
+            <Text v="section">Training</Text>
+            <YourRow icon="timer" title="Interval timer" sub="A simple timer for sets" onPress={() => router.push("/timer")} />
+            {caps.workouts ? <YourRow icon="climb" title="Climb workouts" sub="Ready-made board sessions" onPress={() => router.push("/climb-workouts")} /> : null}
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -141,8 +158,35 @@ export default function You() {
 function Stat({ label, value, onPress }: { label: string; value: number; onPress: () => void }) {
   return (
     <Tap accessibilityRole="button" onPress={onPress} style={{ flex: 1, backgroundColor: c.card, borderRadius: r.card, padding: 12, borderWidth: 1, borderColor: c.line }}>
-      <Text v="numeral" style={{ fontSize: 30 }}>{value}</Text>
+      <Text v="numeral" style={{ fontSize: 22 }}>{value}</Text>
       <Text v="caption">{label}</Text>
+    </Tap>
+  );
+}
+
+function ProgressCard({ icon, title, sub, onPress }: { icon: IconName; title: string; sub: string; onPress: () => void }) {
+  return (
+    <Tap accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`} onPress={onPress}
+      style={{ flex: 1, minHeight: 76, padding: 12, borderRadius: r.card, backgroundColor: c.card, borderWidth: 1, borderColor: c.line, flexDirection: "row", alignItems: "center", gap: 10 }}>
+      <Icon name={icon} size={22} color={c.text} />
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text v="bodyStrong" style={{ fontSize: 15 }} numberOfLines={1}>{title}</Text>
+        <Text v="secondary" style={{ fontSize: 12 }} numberOfLines={1}>{sub}</Text>
+      </View>
+    </Tap>
+  );
+}
+
+function YourRow({ icon, title, sub, onPress }: { icon: IconName; title: string; sub: string; onPress: () => void }) {
+  return (
+    <Tap accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`} onPress={onPress}
+      style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: r.card, backgroundColor: c.card, borderWidth: 1, borderColor: c.line }}>
+      <Icon name={icon} size={22} color={c.text} />
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text v="bodyStrong" style={{ fontSize: 15 }} numberOfLines={1}>{title}</Text>
+        <Text v="secondary" style={{ fontSize: 12 }} numberOfLines={1}>{sub}</Text>
+      </View>
+      <Icon name="chevR" size={20} color={c.muted} />
     </Tap>
   );
 }
