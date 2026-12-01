@@ -5,6 +5,7 @@ import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { GradeDisplay } from "../core/grades";
 import { signOutAll } from "../state/auth";
+import { useData } from "../state/data";
 import { useStore } from "../state/store";
 import type { NudgeLevel } from "../core/settings";
 import { deleteUserReq, submit } from "../core/api";
@@ -42,6 +43,7 @@ export default function Settings() {
   };
   const ropedSystem = useRopedLogs()[0]?.gradeSystem ?? "yds";
   const accounts = useStore((x) => x.accounts);
+  const blockedCount = useData((d) => d.blocked.size);
   const roles: { n: RoleName; l: string }[] = [{ n: "start", l: "Start" }, { n: "middle", l: "Middle" }, { n: "finish", l: "Finish" }, { n: "foot", l: "Foot only" }];
   return (
     <View style={{ flex: 1, backgroundColor: c.ground, paddingTop: insets.top }}>
@@ -102,6 +104,10 @@ export default function Settings() {
 
         <SectionLabel>Privacy</SectionLabel>
         <SwitchRow label="Log climbs I light up" help={`Each board brand keeps a Recently lit history for each controller. Turn this off and Slackboard won't add the climbs you light up to it.`} value={s.logLit} onChange={(logLit) => patch({ logLit })} />
+        <Pressable accessibilityRole="button" onPress={() => router.push("/blocked")} style={{ minHeight: 56, justifyContent: "center", paddingHorizontal: 16, borderRadius: r.card, backgroundColor: c.card, borderWidth: 1, borderColor: c.line, marginTop: 8 }}>
+          <Text v="bodyStrong">Blocked climbs</Text>
+          <Text v="caption">{blockedCount === 1 ? "1 climb hidden from lists" : `${blockedCount} climbs hidden from lists`}</Text>
+        </Pressable>
 
         <WidgetSettings />
 
@@ -113,6 +119,12 @@ export default function Settings() {
         <Pressable accessibilityRole="button" onPress={() => router.push("/accounts")} style={{ minHeight: 56, justifyContent: "center", paddingHorizontal: 16, borderRadius: r.card, backgroundColor: c.card, borderWidth: 1, borderColor: c.line }}>
           <Text v="bodyStrong">Accounts and sign out</Text>
           <Text v="caption">{Object.keys(accounts).length === 1 ? "1 account" : `${Object.keys(accounts).length} accounts`}, one per board brand</Text>
+        </Pressable>
+
+        <SectionLabel>Data</SectionLabel>
+        <Pressable accessibilityRole="button" onPress={() => router.push("/export")} style={{ minHeight: 56, justifyContent: "center", paddingHorizontal: 16, borderRadius: r.card, backgroundColor: c.card, borderWidth: 1, borderColor: c.line }}>
+          <Text v="bodyStrong">Export your data</Text>
+          <Text v="caption">A backup file of your boards, logs and settings</Text>
         </Pressable>
 
         <Pressable accessibilityRole="button" accessibilityLabel="About" onPress={tapAbout}><SectionLabel>About</SectionLabel></Pressable>
