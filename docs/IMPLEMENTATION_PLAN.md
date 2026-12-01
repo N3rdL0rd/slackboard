@@ -1,29 +1,29 @@
 # Implementation plan: roped, training, streaks, goals, reviews, notifications
 
-Status: **draft for review**. Nothing here is built. It turns [FUTURE_PLANS.md](FUTURE_PLANS.md) (what each feature does) into the
-changes the code needs. The screens and flows are in [../design/TRAIN_UX.md](../design/TRAIN_UX.md).
+Status: **M0 to M8 are built**; the accessibility leftovers in M9 are not planned. This page records the code changes those
+features needed. It turns [FUTURE_PLANS.md](FUTURE_PLANS.md) (what each feature does) into the changes the code needs. The screens and flows are in [../design/TRAIN_UX.md](../design/TRAIN_UX.md).
 
 Decisions already made: a **Train** tab on by default with a flexed-biceps icon, hideable in Settings; the existing **Workout** shortcut
 is renamed **Climb workout**; roped is YDS and French only; the exercise library is built in; no "start session" mode (sessions are the
 day's entries); training-only days count as climbing days; local notifications, opt-in.
 
-## 1. How the current app is built (what this has to fit)
+## 1. How the app is built
 
-| Area | Today | Consequence |
-|---|---|---|
-| Local data | One SQLite file (`slackboard-local.db`) with additive `l_*` tables created by `ensureLocalSchema`, versioned by a single `LOCAL_SCHEMA_VERSION` number that never migrates anything | Needs a real migration list before adding more tables |
-| Logs | Board sends are `LogEntry`. Gym and outdoor climbs are `OutsideLog`, shown on their own screen, and mapped into fake `LogEntry`s (`OUTSIDE_PROVIDER`) for stats | A fourth and fifth kind of entry (roped, training) would mean editing about a dozen files again. Needs one activity model |
-| Log tab | Reads only board `LogEntry`s, grouped into sessions by day and space (`groupLogSessions`). Gym and outdoor climbs are a link to another list | The unified timeline needs the activity model |
-| Stats | `overview(entries)` over `LogEntry`s with one shared V-grade scale | Roped needs its own scale and its own stats, never mixed in |
-| State | zustand store `slackboard-v2` (version 1) persisted to AsyncStorage; `useData` loads provider data | New settings need a store version bump and defaults |
-| Navigation | Four tabs (`index`, `discover`, `log`, `you`) in `(tabs)/_layout.tsx` | Add `train`, and a setting to hide it |
-| Background | `expo-background-task` already runs the sync | Reuse it to reschedule notifications |
-| Timer | `core/timer.ts` (pure schedule and clock) and `app/timer.tsx` | The session runner builds on it |
-| Haptics, confetti, celebrate | `ui/haptics.ts`, `ui/Confetti.tsx`, `core/celebrate.ts` | Reused for milestones |
-| Notifications | None. `expo-notifications` is not installed | New dependency and config plugin |
-| Backup | Version 3 (JSON) | Version 4 with the new sections |
+| Area | How it works |
+|---|---|
+| Local data | One SQLite file (`slackboard-local.db`) with additive `l_*` tables, versioned by the ordered migrations in `localMigrations.ts`; each table names the backup section that carries it |
+| Logs | One `Activity` model (`core/activity.ts`), with an adapter per kind: board `LogEntry`, `OutsideLog`, roped, training |
+| Log tab | One timeline of day cards built from `Activity[]` (`core/logTimeline.ts`), with kind filter chips |
+| Stats | `overview(entries)` over `LogEntry`s on one shared V-grade scale; roped has its own scale and its own stats, never mixed in |
+| State | zustand store `slackboard-v2` persisted to AsyncStorage, with a merge step that fills missing settings from the defaults; `useData` loads provider data |
+| Navigation | Five tabs (`index`, `discover`, `train`, `log`, `you`) in `(tabs)/_layout.tsx`; `train` is hidden in Settings |
+| Background | `expo-background-task` runs the sync |
+| Timer | `core/timer.ts` (pure schedule and clock) and `app/timer.tsx` |
+| Haptics, confetti, celebrate | `ui/haptics.ts`, `ui/Confetti.tsx`, `core/celebrate.ts` |
+| Notifications | `expo-notifications`, with the pure scheduler in `core/notifications.ts` and the reconcile step in `state/notifications.ts` |
+| Backup | Version 11 (JSON), one section per local table |
 
-## 2. Foundations (build first, in this order)
+## 2. Foundations
 
 ### F1. Real local migrations
 
@@ -118,8 +118,8 @@ templates, the load-by-time table, progression rules) and `src/data/ropedGrades.
 names the app already holds in `gradeTable.ts` wherever they overlap. The table there only covers the Aurora boulder range, so easier
 and harder roped grades come from the IRCRA list. Any disagreement is flagged in a test, not silently resolved.
 
-**Backup version 4** adds `roped`, `training` (entries and sets), `dayNotes`, `goals`, `plans`, `profile`, `tests` and the new
-preferences. Each record is validated with the same untrusted-input rules as today (types, ranges, known ids, dates), and an unknown
+**The full backup** carries `roped`, `training` (entries and sets), `dayNotes`, `goals`, `plans`, `profile`, `tests` and the new
+preferences, each added with its own file version (currently 11). Each record is validated with the same untrusted-input rules as today (types, ranges, known ids, dates), and an unknown
 exercise id or grade label is skipped and counted. Old files still read. Restoring twice changes nothing.
 
 **CSV** gains rows for roped climbs and training entries, with the activity kind in a new column.
@@ -197,7 +197,7 @@ Shared pieces extracted from `outside.tsx` so roped and gym logging use the same
 
 ## 9. Order of work
 
-| # | Milestone | Done when |
+| # | Milestone | Delivered |
 |---|---|---|
 | M0 | F1 to F5: migrations, activity model, days, load model, settings and store version | Existing screens behave identically; all existing tests pass; new foundations tested. **Built.** The activity model has adapters but the Log tab still reads the old lists; it moves to it in M3 |
 | M1 | Rename to Climb workout, `muscle` icon, Train tab shell | The tab is there, hideable, and empty states render. **Built.** The shell holds one working action, the interval timer, which is also under You. The Climb tab's top block and Timer entry changed in the same pass: a round **+** menu, one summary line, and the rest timer moved to the climb screen's top bar |
@@ -208,10 +208,10 @@ Shared pieces extracted from `outside.tsx` so roped and gym logging use the same
 | M6 | Reviews and the notification system | Weekly and yearly reviews render; reminders schedule and cancel correctly on a phone. **Built.** `review.ts` (weekly and yearly, pure), screens `/review` (week by week) and `/year-review`, both from You. `notifications.ts` (the pure scheduler: 14-day horizon, one a day with streak > rest > review > milestone, quiet hours, per-type switches, deterministic `kind:day` ids, `diff` against what is scheduled, the tap-route allow list) and `state/notifications.ts` (permission, one Android channel, reconcile, the session rest alert), `state/notificationSync.ts` (reconcile on open, foreground, log and settings change, after the logs are fully read). Settings > Notifications has the switches, review time, quiet hours, an explanation before the system prompt, and a remembered refusal that points to the phone's settings. Not in M6: the plan reminder (needs plans, M7), a share image for the reviews, the Monday strip on the Climb tab, and a daily background reconcile (the 14-day horizon is topped up whenever the app opens). |
 | M7 | Planner: profile, tests, style profile, blocks, week layout, session generation | A plan can be created and followed; the Plan card works. **Built.** `protocols.ts` (the published hang-load table and test definitions), `styleProfile.ts` (what the logs say: overhang against slab, board against gym and outdoor, roped against bouldering, with sample-size rules), `planner.ts` (block choice, week layout with 48-hour finger spacing and a rest day, session generation with ramp sets, loads from the 7-second test, equipment fallbacks and time trimming, building a plan, move, skip, lighten and swap; 12,960 generated profiles are checked for the safety rules), `planData.ts` and `planLocal.ts` (validation and storage), tables `l_profile`, `l_tests`, `l_plans`, `l_plan_sessions` (migration 6), backup version 7. Screens: `/plan-setup` (six steps), `/plan-test`, the Train tab (new, plan, paused and log-only states, today's card with Start, Swap, Skip and Why, the week strip, a day sheet to move, skip or lighten), a compact plan row on the Climb tab, a "Today's plan" reminder, and the rest nudge saying so on a planned light day. A planned session runs in the session runner with its own targets and is done when its training is saved. Not in M7: adaptation from what was logged, retests and the next block (M8). |
 | M8 | Adaptation, retests, next-block proposal | Logged sessions change the next one as specified **Built.** `src/core/adapt.ts`: each hang is adjusted from how last time felt (a little more load or a smaller edge when most sets were easy and none hard; hold on effort 9 or mostly hard; step back when all were hard; never more in a starter block). Sharp finger pain holds finger work off for 7 days; sore fingers, low energy or a big climbing day yesterday give one lighter version. Past planned days are marked skipped without moving anything. The last week offers a retest; at the end the Train tab shows before and after and proposes the next block (a gain of 5% or more turns to the other emphasis, a flat result repeats gently). Reasons show on the Today card. |
-| M9 | Polish: accessibility pass, copy pass, performance on a large log, docs, privacy note, release | Checklist in the UX plan passes |
+| M9 | Polish: accessibility pass, copy pass, performance on a large log, docs, privacy note, release | **Not planned.** The accessibility, copy and performance passes are left out; the release and signing checklist is parked (see ROADMAP.md) |
 
-Each milestone ends with the full test suite, a typecheck, and a build installed on the emulator (and the phone where it matters),
-and is committed on its own.
+Each milestone ended with the full test suite, a typecheck, and a build installed on the emulator (and the phone where it mattered),
+and was committed on its own.
 
 ## 10. Risks
 

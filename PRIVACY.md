@@ -11,7 +11,7 @@ phone's secure keystore. Signing out removes that brand's data from the phone, a
 
 ## What is sent, and to whom
 
-- **Your board's service** (Tension, Decoy or Grasshopper). When you sign in, your username and password go to that brand's server, and
+- **Your board's service** (Tension, Decoy, Grasshopper, So iLL, Touchstone, Aurora Board or Kilter). When you sign in, your username and password go to that brand's server, and
   the app then syncs your climbs, logs, circuits and profile with it, as the official app does. If "Log climbs I light up" is on, the
   climbs you light up are recorded there too; you can turn it off in Settings. That brand's own privacy policy covers what it does with
   your data.
@@ -23,6 +23,9 @@ phone's secure keystore. Signing out removes that brand's data from the phone, a
 - **Mountain Project** links open in your browser only when you tap them.
 - **Update check** (Android, off by default). If you turn on "Check for updates" or tap "Check now", the app asks api.github.com for the
   newest build number. GitHub sees your IP address and the request; nothing from your data is sent.
+- **Wear OS watch.** If you use the watch app, the phone and watch talk to each other over Bluetooth through Google's Wear OS link.
+  Climb names and grades for the remote, and the streak and plan line for the watch's tile, go from the phone to the watch; heart
+  rate and motion go the other way. None of it leaves the two devices.
 
 Automatic backups, the crash log and home-screen widgets stay on your phone. Backups go only to the folder you choose, and the crash log
 only leaves when you share it. Nothing else leaves your phone, and nothing is shared between brands: the combining happens on the phone.
@@ -46,4 +49,3 @@ Images, exports and backups go only where you send them.
 
 Open an issue at <https://github.com/N3rdL0rd/slackboard/issues>. For anything sensitive, use the private reporting described in
 [SECURITY.md](SECURITY.md).
-- **Watch:** if you use the Wear OS app, the phone and watch talk to each other over Bluetooth through Google's Wear OS link. Climb names and grades for the remote, and the streak and plan line for the watch's tile, go from the phone to the watch; heart rate and motion go the other way. None of it leaves the two devices.

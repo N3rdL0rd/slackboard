@@ -1,18 +1,18 @@
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { dayOf } from "../../core/days";
 import { dayTitle } from "../../core/logTimeline";
 import { entryName, entryText } from "../../core/training";
-import { planActions, useCurrentPlan, usePlanner, usePlannerStore } from "../../state/planner";
+import { planActions, useCurrentPlan, usePlanner } from "../../state/planner";
 import { useBoard, useStore } from "../../state/store";
 import { getProvider } from "../../providers";
 import { useToday } from "../../state/today";
 import { useTraining } from "../../state/training";
 import { Icon } from "../../ui/Icon";
 import { BlockCard, DeloadCard, PlanTodayCard, WeekStrip } from "../../ui/PlanCard";
-import { Button, IconButton, LinkButton, SectionLabel, Sheet, Tap } from "../../ui/parts";
+import { Button, LinkButton, SectionLabel, Tap } from "../../ui/parts";
 import { Text } from "../../ui/Text";
 import { c, font, r } from "../../theme";
 
@@ -29,12 +29,10 @@ export default function Train() {
   const units = useStore((s) => s.settings.units);
   const today = useToday();
   const plan = useCurrentPlan();
+  const actions = planActions();
   const board = useBoard();
   const caps = getProvider(board?.spec.provider).capabilities;
   const { profile, loaded } = usePlanner();
-  const actions = planActions();
-  const [menu, setMenu] = useState(false);
-  const [confirm, setConfirm] = useState(false);
   const recent = useMemo(() => entries.slice(0, RECENT), [entries]);
   const isNew = loaded && !plan && entries.length === 0;
 
@@ -42,7 +40,6 @@ export default function Train() {
     <View style={{ flex: 1, backgroundColor: c.ground, paddingTop: insets.top }}>
       <View style={{ flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 4, paddingTop: 8, height: 56 }}>
         <Text v="screenTitle" style={{ flex: 1 }}>Train</Text>
-        {plan ? <IconButton icon="more" label="Plan options" onPress={() => setMenu(true)} /> : null}
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 24 }}>
         {isNew ? (
@@ -112,17 +109,6 @@ export default function Train() {
         <Text v="caption">Not training? Turn this tab off in Settings.</Text>
       </ScrollView>
 
-      <Sheet visible={menu} onClose={() => { setMenu(false); setConfirm(false); }} title={confirm ? "Delete this plan?" : "Plan options"}
-        footer={confirm && plan ? <Button variant="danger" label="Delete" onPress={() => { void usePlannerStore.getState().removePlan(plan.id); setMenu(false); setConfirm(false); }} /> : undefined}>
-        {confirm ? <Text v="secondary">The plan and its sessions are removed. Training you logged stays in your log.</Text> : (
-          <View style={{ gap: 8 }}>
-            {plan?.status === "active" ? <Button variant="secondary" label="Pause the plan" onPress={() => { void actions.setStatus("paused"); setMenu(false); }} /> : null}
-            <Button variant="secondary" label="Rebuild the plan" onPress={() => { setMenu(false); router.push("/plan-setup"); }} />
-            <Button variant="secondary" label="Tests" onPress={() => { setMenu(false); router.push("/plan-test"); }} />
-            <LinkButton label="Delete the plan" icon="trash" danger onPress={() => setConfirm(true)} />
-          </View>
-        )}
-      </Sheet>
     </View>
   );
 }

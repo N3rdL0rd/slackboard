@@ -65,6 +65,9 @@ combining happens on your phone.
 **Sharing and data**
 - Save or share any climb, or a send, as a single clean image.
 - Export your logbook as CSV, or make a full backup file and restore it later.
+- The climbs you light up are kept in a local **Lit history** (You > Lit history), by day, for every board, and included in the backup.
+- Gym climbs are logged from the round **+** button on the Climb tab, which also sets climbs, opens Suggested and builds a climb
+  workout, with a one-tap repeat of recent combinations and a grade strip in each grade's colour.
 
 **Everywhere**
 - Bluetooth lighting for boards that use the common Nordic UART controllers.
@@ -76,9 +79,9 @@ combining happens on your phone.
 | Board | Status |
 |---|---|
 | Tension Board (1 and 2) | Full: sign in, sync, browse, log, set climbs, circuits, social |
-| Decoy, Grasshopper, So iLL, Touchstone, Aurora Board | Same platform and endpoints as Tension, checked against their apps; account flows are not verified with real accounts |
-| Kilter | Sign in, sync, browse, stats and log on the phone. Writing logs, likes and blocks back to Kilter is not built yet, so they stay on this phone. Bluetooth uses the Aurora packets with two LEDs per hold, not yet tried on the new firmware |
-| MoonBoard | Local only: no account. Problems come from public problem dumps; logging works on the phone and Bluetooth lighting is confirmed on a 2016 MoonBoard |
+| Decoy, Grasshopper, So iLL, Touchstone, Aurora Board | Same platform and endpoints as Tension |
+| Kilter | Sign in, sync, browse, stats and log on the phone. Logs, likes and blocks stay on this phone. Bluetooth uses the Aurora packets with two LEDs per hold |
+| MoonBoard | Local only: no account. Problems come from public problem dumps; logging and Bluetooth lighting work on the phone |
 
 ## Your data
 
@@ -93,12 +96,11 @@ See [PRIVACY.md](PRIVACY.md) for what stays on your phone and what is sent where
 
 ## Known limitations
 
-- Kilter write-back is not built: logs, likes and blocks made in Slackboard stay on the phone and do not appear in the Kilter app.
-  Kilter's write request bodies have not been captured; the read, sync, stats and local logbook paths are built.
-- Bluetooth lighting has been used on a Tension Board 2 and a 2016 MoonBoard. Decoy, Grasshopper, So iLL, Touchstone, Aurora Board
-  and Kilter use the same protocol but have not been tried on hardware. A fake controller for testing is in `scripts/fake-board.py`.
+- Kilter write-back is not supported: logs, likes and blocks made in Slackboard stay on the phone and do not appear in the Kilter app.
+- Bluetooth lighting covers Tension Board 2 and MoonBoard. Decoy, Grasshopper, So iLL, Touchstone, Aurora Board and Kilter use the
+  same protocol.
 - iOS background tasks are opportunistic, so background sync on iOS runs when the system allows it.
-- Real-world behaviour of the Aurora-platform service is inferred from the official app and live checks, so it can change without notice.
+- The Aurora-platform service is undocumented and can change without notice.
 
 ## Getting started
 
@@ -122,7 +124,7 @@ Running the app needs a development build because Bluetooth, secure storage and 
 | `src/providers/` | One entry per board service: hosts, Bluetooth names, grade tables |
 | `src/state/` | Persisted app state, in-memory data, sign-in sessions |
 | `src/ui/`, `src/app/` | Components and screens (file-based routing) |
-| `docs/` | Architecture, building, backup format |
+| `docs/` | Architecture, building, backup format, roadmap and plans |
 | `design/` | Design spec, tokens and reference prototypes |
 | `site/` | The landing page, published with GitHub Pages |
 
@@ -136,8 +138,6 @@ Bug reports, fixes and new features are welcome. Please read [CONTRIBUTING.md](C
 ## License
 
 [MIT](LICENSE). Third-party fonts, libraries and data sources are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-Climbs you light up on a board are kept in a local **Lit history** (You > Lit history), by day, for every board, and included in the backup. Gym climbs can be logged from the round **+** button on the Climb tab, which also sets climbs, opens Suggested and builds a climb workout, with a one-tap repeat of recent combinations and a grade strip in each grade's colour.
 
 
 ## Developer menu

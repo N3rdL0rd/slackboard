@@ -56,9 +56,9 @@ export function LogPicker({ visible, onClose }: { visible: boolean; onClose: () 
     <Sheet visible={visible} onClose={onClose} title="Log">
       <View style={{ gap: 8 }}>
         <Row icon="board" title="Board climb" hint="Open a climb and log it there" onPress={go(() => router.navigate("/"))} />
-        <Row icon="log" title="Quick log" hint="Boulders and roped, one tap each" onPress={() => { onClose(); setQuick("boulder"); }} />
-        <Row icon="rock" title="Boulder, full form" hint="Gym or outdoor" onPress={go(() => router.push("/outside"))} />
-        <Row icon="rope" title="Roped, full form" hint="Sport, trad, top rope, autobelay" onPress={go(() => router.push("/roped"))} />
+        <Row icon="log" title="Quick log" hint="Add any climbing you do on-the-fly" onPress={() => { onClose(); setQuick("boulder"); }} />
+        <Row icon="rock" title="Boulder" hint="Gym or outdoor" onPress={go(() => router.push("/outside"))} />
+        <Row icon="rope" title="Roped" hint="Sport, trad, top rope, autobelay" onPress={go(() => router.push("/roped"))} />
       </View>
       {ropedRecent.length + offRecent.length > 0 ? (
         <>

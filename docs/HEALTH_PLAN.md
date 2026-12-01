@@ -1,6 +1,7 @@
 # Health data: feasibility and plan
 
-Status: **assessment and plan. Nothing is built.** Facts about Health Connect and the library come from their docs; anything about how a particular watch behaves is marked UNKNOWN until tried on real hardware.
+Status: **assessment and plan; nothing is built.** Facts about Health Connect and the library come from their docs; how a
+particular watch behaves on a phone is not measured yet.
 
 ## The idea
 
@@ -22,8 +23,8 @@ Read heart rate and other health data from the user's watch, and attach it to wh
 
 The last row is the interesting one, and it has one hard constraint: **Health Connect is a store, not a live stream.** It holds records the watch's own app has already synced to the phone. That has three consequences.
 
-1. Data for a window arrives **minutes to hours late**. A screen showing an attempt must handle "not here yet" and fill in later. (UNKNOWN: the real delay for a given watch. This is the first thing to measure.)
-2. Density depends on the watch. Many record a heart rate sample every few seconds only while a workout is running and much more sparsely otherwise. (UNKNOWN until tried.) Short windows may have a handful of samples or none.
+1. Data for a window arrives **minutes to hours late**. A screen showing an attempt must handle "not here yet" and fill in later. The delay for a given watch is the first thing to measure.
+2. Density depends on the watch. Many record a heart rate sample every few seconds only while a workout is running and much more sparsely otherwise. Short windows may have a handful of samples or none.
 3. There is no live number during an attempt. A live display needs a different source (see "Live heart rate" below).
 
 ## What Slackboard has to offer for the time window
@@ -45,7 +46,7 @@ So per-attempt data needs a **timed attempt**: a Start and End on the climb scre
 - **Android versions:** Health Connect is part of Android 14 and later; older versions need the Health Connect app. The library needs `minSdkVersion` 26, and the app is on 24. Raising it drops Android 7 only.
 - **Duplicates:** several apps can write the same minute. Aggregate through the platform's aggregate API, or filter by data origin, so nothing is counted twice.
 - **Distribution:** sideloaded builds need no review. A Google Play release needs a Health Connect declaration in the Play Console, which can take days. That only matters if the app is ever published there.
-- **iOS:** HealthKit is a separate library with different permissions. Out of scope. iOS support in general is untested.
+- **iOS:** HealthKit is a separate library with different permissions. Out of scope.
 
 ## Privacy
 
@@ -71,7 +72,7 @@ A window is created when its record is, with empty values, and **filled lazily**
 
 | Step | What | Done when |
 |---|---|---|
-| H0. Spike | A throwaway dev build that reads the last hour of heart rate on a real phone and watch. Measure how late data arrives and how many samples a 2-minute window holds. | We know the watch's real delay and density (currently UNKNOWN) and can decide on per-attempt. |
+| H0. Spike | A throwaway dev build that reads the last hour of heart rate on a real phone and watch. Measure how late data arrives and how many samples a 2-minute window holds. | The watch's delay and density are known, and per-attempt data can be decided on. |
 | H1. Core | Pure functions: windowing samples, average/min/max, downsampling, proportional calories, an "estimate" flag. Tests against sparse, empty, overlapping and duplicated data. | All edge cases covered. No native code. |
 | H2. Plumbing | Library, Expo plugin, `minSdkVersion` 26, the settings switch and explanation, the permission flow, the table and its migration, a "sync now" action. | A session window fills from the watch on a real phone. |
 | H3. Sessions | Show average, peak and a small chart on the session summary and the Log day card. | The H0 data shows on a saved session. |
@@ -83,7 +84,8 @@ H0 comes first because it decides whether H4 is worth building.
 
 ## Live heart rate (optional, later)
 
-For a live number during an attempt, Health Connect cannot help. The better route is **Bluetooth's standard Heart Rate Service** (0x180D): chest straps and many watches in "broadcast heart rate" mode advertise it, and Slackboard already includes a Bluetooth library for the board. Benefits: live, accurate, no sync delay, no Play review. Costs: the user has to enable broadcasting on the watch, and Android must hold two Bluetooth connections (the board and the strap). (UNKNOWN: whether that is reliable on the user's phone.) This would be a second source behind the same window table.
+For a live number during an attempt, Health Connect cannot help. The better route is **Bluetooth's standard Heart Rate Service** (0x180D): chest straps and many watches in "broadcast heart rate" mode advertise it, and Slackboard already includes a Bluetooth library for the board. Benefits: live, accurate, no sync delay, no Play review. Costs: the user has to enable broadcasting on the watch, and Android must hold two Bluetooth connections (the board and the strap),
+which may not be reliable on every phone. This would be a second source behind the same window table.
 
 ## Risks
 

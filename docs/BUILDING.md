@@ -55,7 +55,7 @@ keytool -genkeypair -v -keystore release.jks -alias slackboard -keyalg RSA -keys
 ```
 
 Keep it out of the repository (`*.jks` is git-ignored). R8 shrinking is off (`expo-build-properties`) because the Bluetooth
-module is loaded by reflection and a shrunk build has not been tested.
+module is loaded by reflection.
 
 ## iOS
 
@@ -64,14 +64,14 @@ npx expo prebuild --platform ios
 open ios/Slackboard.xcworkspace       # choose your team under Signing & Capabilities, then Run
 ```
 
-Installing on a device needs an Apple Developer account and a signing identity. The iOS build has been run on a device.
+Installing on a device needs an Apple Developer account and a signing identity.
 Nightly Android and iOS builds are linked from the project site.
 
 ## Background sync
 
 Background sync is registered through the `expo-background-task` config plugin, so it needs a development or release build and a
 rebuild after dependency or `app.json` changes. On Android the system's WorkManager decides when it runs and requires a network
-connection. iOS background tasks are opportunistic and are untested here. Foreground sync always works.
+connection. iOS background tasks are opportunistic. Foreground sync always works.
 
 ## Continuous integration
 

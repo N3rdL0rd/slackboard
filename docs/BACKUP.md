@@ -38,18 +38,24 @@ Everything on the phone, in one file, which **Restore** can read back.
 ```jsonc
 {
   "app": "slackboard",
-  "version": 10,
+  "version": 11,
   "exportedAt": "2026-11-02T12:00:00.000Z",
   "user": { "id": 7, "username": "..." },
+  "range": "all",
   "logbook": [ /* every board entry, with grade_v and grade_font added */ ],
   "circuits": [ /* name, colour, items, timestamps, and where it is published */ ],
   "offBoard": [ /* gym and outdoor climbs */ ],
   "roped": [ /* roped climbs: style, setting, grade label and system, result, tries, length, pitches */ ],
+  "projects": [ /* the climbs you are working on */ ],
   "goals": [ /* goals: kind, target, window and status; a goal that was reached stays reached */ ],
+  "profile": { /* training profile, or null */ },
+  "tests": [ /* planner test results */ ],
+  "plans": [ /* training blocks, their sessions and phases */ ],
   "training": [ /* one exercise on one day, with its sets: reps, time, load, edge, grip, rest */ ],
   "dayNotes": [ /* daily body check-ins */ ],
   "holdTags": [ /* developer menu, hold survey: per hold, its tags (shape, how it is pulled, edge depth, fingers that fit, texture, use, material, problems), the direction its face points, a note and when */ ],
   "boardScales": [ /* developer menu: how many centimetres one board unit is, per board, and how it was measured */ ],
+  "watch": [ /* Wear OS sessions with their samples; only when "Include watch data in backups" is on */ ],
   "litHistory": [ /* climbs lit on boards */ ],
   "moon": { "boards": [], "problems": [], "tags": [] },
   "spaces": { "places": [], "names": {}, "lineage": {}, "logSpaces": [] },
@@ -58,6 +64,8 @@ Everything on the phone, in one file, which **Restore** can read back.
 }
 ```
 
+`version` is the file format; a file newer than the app understands is refused.
+
 ### What restoring brings back
 
 Data that a service holds comes back by signing in and syncing: board sends, likes, blocks and published circuits on Tension, Decoy,
@@ -65,7 +73,9 @@ Grasshopper, So iLL, Touchstone and Aurora Board. A restore brings back only wha
 
 - off-board climbs
 - roped climbs
+- projects, with the climbs on them
 - goals, with their status (a goal you reached stays reached, even if you later edit the climb that completed it)
+- the training profile, test results and training plans
 - hold-survey tags (a developer tool; see below)
 - training entries: each exercise with its sets (a set that is not done is not saved)
 - **MoonBoard**: the boards (with their old ids), the problems you set, your logs (back in the MoonBoard database, so ticks and send
@@ -115,4 +125,4 @@ the survey's "Dead hold" tag.
 
 ## Watch data (developer)
 
-Version 10 adds `watchSessions`: heart rate, elevation, motion rows, batch arrival times and labels recorded from the Wear OS watch. It is only written when "Include watch data in backups" is on in the developer Watch screen, since a long session adds up to hundreds of kilobytes. Restoring never deletes existing sessions.
+Watch sessions (`watch`) hold heart rate, elevation, motion rows, batch arrival times and labels recorded from the Wear OS watch. They are only written when "Include watch data in backups" is on in the developer Watch screen, since a long session adds up to hundreds of kilobytes. Restoring never deletes existing sessions.

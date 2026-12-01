@@ -17,7 +17,7 @@ The watch app is a remote for the phone and a heart-rate recorder in one app.
 - **States:** phone not connected, the phone app not open, a phone and watch of different versions, no climb open, an empty list.
   Each says what is wrong and what to do.
 
-The recorder is as before: Start and Stop, the heart rate, the elapsed time; a recording shows a return chip on the watch face.
+The recorder: Start and Stop, the heart rate, the elapsed time; a recording shows a return chip on the watch face.
 
 The phone side is `modules/slackboard-wear` (the Data Layer module) and `src/core/wear.ts`
 (message validation). The recorder's messages are listed in `Protocol.kt`; the remote's are in `Remote.kt` and
@@ -57,7 +57,7 @@ adb -s emulator-5556 shell dumpsys battery unplug   # otherwise the charging scr
 ```
 
 Linking a phone emulator to the watch emulator needs a Google account on the phone, so the
-phone-to-watch messages are only tested on real devices.
+phone-to-watch messages need real devices.
 
 ## What a session sends
 

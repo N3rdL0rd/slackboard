@@ -16,6 +16,8 @@ import { MoonProblemsBanner } from "../../ui/MoonProblemsBanner";
 import { ClimbRow } from "../../ui/ClimbRow";
 import { ClimbSummary } from "../../ui/ClimbSummary";
 import { SpeedDial } from "../../ui/SpeedDial";
+import { PlanOptionsSheet } from "../../ui/PlanOptionsSheet";
+import { useCurrentPlan } from "../../state/planner";
 import { ClimbWorkoutSheet } from "../../ui/ClimbWorkoutSheet";
 import { Button, Chip, IconButton, Spinner, Tap } from "../../ui/parts";
 import { TodayRow } from "../../ui/TodayRow";
@@ -45,6 +47,8 @@ export default function ClimbTab() {
   const space = useSpaceFor(board?.id);
   const hasPills = !!space && space.boards.length > 1;
   const [quickLog, setQuickLog] = useState<"boulder" | "roped" | null>(null);
+  const [planOptions, setPlanOptions] = useState(false);
+  const plan = useCurrentPlan();
   const liked = useData((d) => d.liked);
   const boardsLoaded = useData((d) => d.boardsLoaded);
   const boardData = useData((d) => d.boardData);
@@ -196,12 +200,14 @@ export default function ClimbTab() {
         { icon: "climb" as const, label: "Log roped climb", onPress: () => setQuickLog("roped") },
         { icon: "spark" as const, label: "Suggested", onPress: () => router.push("/suggestions") },
         ...(getProvider(board.spec.provider).capabilities.workouts ? [{ icon: "bolt" as const, label: "Climb workout", onPress: () => setSheet("workout") }] : []),
+        ...(plan ? [{ icon: "more" as const, label: "Plan options", onPress: () => setPlanOptions(true) }] : []),
       ]} />
       <BoardSheet visible={sheet === "board"} onClose={() => setSheet(null)} />
       <QuickLog visible={quickLog != null} initial={{ discipline: quickLog ?? "boulder" }} onClose={() => setQuickLog(null)} />
       <AngleSheet visible={sheet === "angle"} onClose={() => setSheet(null)} />
       <ClimbWorkoutSheet visible={sheet === "workout"} onClose={() => setSheet(null)} />
       <FilterSheet visible={sheet === "filter"} onClose={() => setSheet(null)} count={list.length} />
+      <PlanOptionsSheet visible={planOptions} onClose={() => setPlanOptions(false)} />
     </View>
   );
 }

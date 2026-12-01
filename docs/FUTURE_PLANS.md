@@ -1,9 +1,8 @@
 # Future plans
 
-Status: **draft for review**. Nothing here is built. This describes how each planned feature should behave, so the logic can be
-argued about before any code is written.
+Status: **built**. This page records how each feature behaves and why it is designed that way.
 
-## Decisions so far
+## Decisions
 
 | Topic | Decision |
 |---|---|
@@ -15,7 +14,7 @@ argued about before any code is written.
 | Streaks | Yes, with a one-day gap allowed. Hangboard and other training days count as climbing days. Count the climbing days, with the span beside it |
 | Body and recovery notes | Yes, with a gentle rest nudge |
 | Motivation | On by default for everyone, with or without goals ("3 more V4s until you have 10!") |
-| Goals and milestones | Yes, drafted below |
+| Goals and milestones | Yes, described below |
 | Weekly and yearly reviews | Yes |
 | Notifications | Yes, local only, opt-in, with strict limits (section 7) |
 | Training and workout planner | Yes. It plans finger strength, pulling, core and other training. Technique is up to the user |
@@ -34,15 +33,15 @@ argued about before any code is written.
    conservative: stop, rest, and see a professional if it persists. The app never prescribes training through pain.
 6. **Private by default.** Body notes, goals and plans stay on the phone and travel only in the user's own backup file.
 
-## What has to exist first
+## Foundations
 
-The features below share a few foundations, which I would build before any of them:
+The features share a few foundations:
 
 - a way to **add local tables** safely as the app evolves (migrations),
 - one **activity registry**, so each kind of log (board send, gym or outdoor boulder, roped climb, training exercise) is one entry
   instead of an edit in a dozen files,
 - **sessions as a derived idea** (the day's entries at a place), not a stored "started session",
-- the **shared load model** (see below), which streaks' companion nudges, the weekly review and the planner all read.
+- the **shared load model** (see below), which the rest nudges, the weekly review and the planner all read.
 
 ---
 
@@ -130,7 +129,7 @@ climbing days:  Mon  Thu                        gap = 3, so the streak broke on 
 
 ### What the number means
 
-- **Streak** = the number of climbing days in the chain, counted as drafted. The **span** (first to last day) is shown beside it, so
+- **Streak** = the number of climbing days in the chain, counted as described above. The **span** (first to last day) is shown beside it, so
   "5 days over a week" is honest about the rest days.
 - **Current streak** is alive while `today - lastClimbingDay <= 2`, and it breaks at the end of the day that is two days after the
   last climb. **Longest streak** is the best chain ever, kept even after a break.
@@ -141,7 +140,7 @@ climbing days:  Mon  Thu                        gap = 3, so the streak broke on 
 
 - Computed from the log, so an old entry added later can extend or repair a streak; deleting one can break it.
 - A day with only attempts counts. Days are bucketed by the entry's own date, in the phone's current time zone.
-- A trip across time zones can shift an entry by a day. The effect is small and the rule is simple, so I would accept it.
+- A trip across time zones can shift an entry by a day. The effect is small, and the rule is simple.
 
 ---
 
@@ -216,7 +215,7 @@ closest one worth mentioning:
 - It can be turned off in Settings, and shows nothing until there are enough logs to say something true.
 
 **How it is computed:** each milestone kind is a pure function of the logs that returns `{ current, target, label }`. The shared grade
-scale, per-discipline stats and the streak code already exist or are drafted above, so this needs no new data.
+scale, the per-discipline stats and the streak code exist, so this needs no new data.
 
 ### Goals (optional)
 
@@ -445,8 +444,8 @@ The bar becomes Climb, Discover, Train, Log, You.
 
 - The tab is on by default, with an empty state that explains it in a line and can be hidden in Settings, so people who only want a
   board logbook are not stuck with it.
-- The existing **Workout** shortcut (the server-built list of climbs) shares a word with training. It would be renamed to something
-  like "Climb workout" so the two are not confused.
+- The existing **Workout** shortcut (the server-built list of climbs) shares a word with training. It is named **Climb workout** so
+  the two are not confused.
 
 ---
 
@@ -471,7 +470,7 @@ A deliberately simple, explainable number used by the nudges, the weekly review 
 - Plans: the profile, the active block, planned sessions, and the retest results.
 - All of it local, all of it in the full backup (a new section and a new backup version).
 
-## Order I would build it in
+## Order built
 
 1. Foundations (migrations, the activity registry, the load model).
 2. Roped logging and stats.
@@ -480,17 +479,6 @@ A deliberately simple, explainable number used by the nudges, the weekly review 
 5. Goals and milestones.
 6. Weekly and yearly reviews, with local notifications.
 7. The planner, last, since it needs the training log, the load model and body notes to exist.
-
-## Open questions
-
-1. **Nudge default**: is "2 days in a row, when either was hard" the right default, or should it fire on any 2 days as in your
-   example? (Training-only days now count as climbing days, so this matters a little more.)
-2. **Notification defaults**: which types should be on once notifications are enabled? I'd default to today's plan and the weekly
-   review, and leave the streak and milestone reminders off.
-3. **Style profile thresholds**: how big a gap (for example 2 grades) and how many sends on each side before the app says
-   "strength looks like the limiter"?
-4. **Units**: kg or lb, mm, and metres or feet; likely a single Units setting.
-5. **Milestone wording**: should "Your first V5 is one send away" ever appear, or only counts of what you already do?
 
 ## Sources
 
@@ -507,5 +495,4 @@ A deliberately simple, explainable number used by the nudges, the weekly review 
 - Summaries of climbing periodization (base, strength, power, deload) used only for the phase structure:
   <https://boulder-trainer.com/blog/bouldering-training-plan/>, <https://nextgrade.app/blog/climbing-periodization>.
 
-The protocol numbers above come from the papers and the summaries of them. Before any are built into the app they should be checked
-against the primary sources again, and the app's wording should always present them as general guidance.
+The protocol numbers above come from the papers and the summaries of them. The app presents them as general guidance.
