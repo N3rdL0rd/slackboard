@@ -64,14 +64,13 @@ h1 { font: 700 clamp(3.25rem, 7vw, 5.75rem)/.95 var(--display); letter-spacing: 
 .facts li::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 9px; transform: translateY(-1px); }
 .art-note { margin-top: 10px; color: var(--muted); font-size: 14px; }
 
-.hero-art { --phone-w: min(100%, 330px); position: relative; display: flex; justify-content: center; min-height: 600px; }
-.phone { width: var(--phone-w); height: auto; filter: drop-shadow(0 28px 50px rgba(0,0,0,.55)); }
+.hero-art { position: relative; display: flex; justify-content: center; min-height: 600px; }
+.phone { width: min(100%, 330px); height: auto; filter: drop-shadow(0 28px 50px rgba(0,0,0,.55)); }
 .phone .ui { font-family: var(--ui); }
 .phone .display { font-family: var(--display); }
 .share {
-  position: absolute; left: 50%; bottom: 5%; width: calc(var(--phone-w) - 44px); display: grid; grid-template-columns: 1fr 72px; gap: 12px; padding: 12px;
-  background: var(--ground); border: 1px solid var(--line-strong); border-radius: 14px; box-shadow: 0 22px 44px rgba(0,0,0,.6);
-  transform: translateX(-50%) rotate(-4deg);
+  position: absolute; right: -2%; bottom: 2%; width: min(62%, 300px); display: grid; grid-template-columns: 1fr 72px; gap: 12px; padding: 12px;
+  background: var(--ground); border: 1px solid var(--line-strong); border-radius: 14px; box-shadow: 0 22px 44px rgba(0,0,0,.6); transform: rotate(-4deg);
 }
 .share-info { display: flex; flex-direction: column; min-width: 0; }
 .share-hero { font: 700 36px/.95 var(--display); color: var(--gold); }
@@ -148,7 +147,7 @@ footer nav a:hover { color: var(--text); text-decoration: underline; }
 @media (max-width: 900px) {
   .hero { grid-template-columns: 1fr; padding-top: 24px; gap: 8px; }
   .hero-art { min-height: 560px; margin-top: 12px; }
-  .share { bottom: 4%; }
+  .share { right: 0; bottom: 3%; width: min(86%, 300px); }
   .grid { grid-template-columns: repeat(2, 1fr); }
   .three { grid-template-columns: 1fr; gap: 22px; }
   .flow { grid-template-columns: 1fr; }
@@ -161,7 +160,9 @@ footer nav a:hover { color: var(--text); text-decoration: underline; }
   body { font-size: 1rem; }
   .nav nav a:not(.btn) { display: none; }
   .grid, .points { grid-template-columns: 1fr; }
-  .hero-art { min-height: 500px; --phone-w: 270px; }
+  .hero-art { min-height: 500px; }
+  .phone { width: 270px; }
+  .share { width: 92%; }
   .cta .btn { flex: 1 1 100%; }
   .panel { padding: 20px; }
 }
