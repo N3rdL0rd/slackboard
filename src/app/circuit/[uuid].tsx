@@ -122,7 +122,7 @@ export default function CircuitScreen() {
           return (
             <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: c.divider, minHeight: 72, gap: 10 }}>
               {climb ? <ClimbThumb climb={climb} provider={ref.provider} /> : <View style={{ width: 56, height: 56 }} />}
-              <Pressable accessibilityRole="button" disabled={reorder || !climb} onPress={() => { setSequence(shown.filter((x) => byRef.has(refKey(x))), circuit.name); router.push({ pathname: "/climb/[uuid]", params: { uuid: ref.id, provider: ref.provider } }); }} style={{ flex: 1, paddingVertical: 10 }}>
+              <Pressable accessibilityRole="button" disabled={reorder || !climb} onPress={() => { const sequence = setSequence(shown.filter((x) => byRef.has(refKey(x))), circuit.name); router.push({ pathname: "/climb/[uuid]", params: { uuid: ref.id, provider: ref.provider, sequence } }); }} style={{ flex: 1, paddingVertical: 10 }}>
                 <Text v="climbName" numberOfLines={1}>{climb?.name ?? "Not on this device"}</Text>
                 {climb && <Text v="secondary" numberOfLines={1}>{climb.setter}</Text>}
               </Pressable>

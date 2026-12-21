@@ -81,7 +81,7 @@ export default function RecentlyLit() {
             const d = difficultyOf(stats.get(climb.uuid));
             const label = d != null ? grades.label(d, display, isRoute(climb)) : null;
             return (
-              <Pressable accessibilityRole="button" onPress={() => { setSequence(known.map((e) => e.climbUuid), "Recently lit"); router.push({ pathname: "/climb/[uuid]", params: { uuid: climb.uuid } }); }}
+              <Pressable accessibilityRole="button" onPress={() => { const sequence = setSequence(known.map((e) => e.climbUuid), "Recently lit"); router.push({ pathname: "/climb/[uuid]", params: { uuid: climb.uuid, sequence } }); }}
                 style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, minHeight: 64, borderBottomWidth: 1, borderBottomColor: c.divider }}>
                 <ClimbThumb climb={climb} size={48} />
                 <View style={{ flex: 1 }}>

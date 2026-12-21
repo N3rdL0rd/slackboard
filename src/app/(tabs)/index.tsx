@@ -84,7 +84,10 @@ export default function ClimbTab() {
     },
     onPanResponderTerminate: () => Animated.spring(nudge, { toValue: 0, useNativeDriver: true }).start(),
   })).current;
-  const openClimb = useCallback((uuid: string) => { setSequence(null); router.push({ pathname: "/climb/[uuid]", params: { uuid } }); }, [router]);
+  const openClimb = useCallback((uuid: string) => {
+    const sequence = setSequence(list.map((climb) => climb.uuid));
+    router.push({ pathname: "/climb/[uuid]", params: { uuid, sequence } });
+  }, [list, router]);
   const [sheet, setSheet] = useState<null | "board" | "angle" | "filter" | "workout">(null);
   if (!board) {
     return (

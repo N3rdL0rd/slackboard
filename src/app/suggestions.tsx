@@ -195,7 +195,7 @@ export default function Suggestions() {
                 <ClimbRow key={`${it.boardKey}:${it.climb.uuid}`} climb={it.climb} stat={b.stats.get(it.climb.uuid)} spec={geo.board.spec} placements={geo.placements} roles={geo.roles}
                   done={done.get(doneKey(it.provider, it.climb.uuid, geo.angle))} display={settings.gradeDisplay} shapes={settings.shapes} highContrast={settings.highContrast}
                   note={it.set !== "base" && it.angle != null ? `${multi ? `${it.boardName} \u00B7 ` : ""}${it.angle}\u00B0` : multi ? it.boardName : undefined}
-                  onPress={() => { setSequence(flat, "Suggested"); router.push({ pathname: "/climb/[uuid]", params: { uuid: it.climb.uuid, provider: it.provider, angle: String(geo.angle) } }); }} />
+                  onPress={() => { const sequence = setSequence(flat, "Suggested"); router.push({ pathname: "/climb/[uuid]", params: { uuid: it.climb.uuid, provider: it.provider, angle: String(geo.angle), sequence } }); }} />
               );
             })}
           </View>

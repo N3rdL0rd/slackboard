@@ -98,7 +98,7 @@ Layout, top to bottom:
 5. List rows. Empty state when no climbs match: "Nothing on the board" with a "Reset filters" button.
 6. Floating "Set a climb" button, only if the user has the `set_boulder` or `set_route` permission.
 
-Row anatomy: 64px board thumbnail with role dots; climb name; "setter - N sends"; stars; Classic tag; right side: grade chip (band color), the second grade scale in muted text, status text ("Sent" or "Tried"). Whole row links to the Climb view, which pages through this same filtered list.
+Row anatomy: 64px board thumbnail with role dots; climb name; "setter - N sends"; stars; Classic tag; right side: grade chip (band color), the second grade scale in muted text, status text ("Sent" or "Tried"). Whole row links to the Climb view, which pages through the filtered order from when the climb was opened, even if logging a send changes the list.
 Not designed: row variants for Project (no grade at this angle), Draft, Blocked, Liked, mirrored-send checkmark, circuit chips.
 
 **Filter sheet** (bottom sheet, up to 86% height, sticky footer button "Show N climbs", which reads "No climbs match" and is disabled at zero):

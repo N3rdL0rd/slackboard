@@ -34,7 +34,7 @@ import { useGeometry } from "../../state/layouts";
 import { MeasurePanel } from "../../ui/MeasurePanel";
 import { useLedStatus } from "../../state/useLedStatus";
 import { useProviderContext } from "../../state/useActive";
-import { useSequence } from "../../state/sequence";
+import { sequenceFor } from "../../state/sequence";
 import { deleteClimb, reportClimb } from "../../state/climbActions";
 import { showBluetooth } from "../../state/bluetoothTray";
 import { logSend, setTag, undoLog, type Logged } from "../../state/serverSends";
@@ -138,7 +138,7 @@ function ClimbTop({ climb, stat, viewAngle, spec, placements, roles, boardW, fra
 const noop = () => {};
 
 export default function ClimbView() {
-  const { uuid, provider: routeProvider, angle: routeAngle } = useLocalSearchParams<{ uuid: string; provider?: string; angle?: string }>();
+  const { uuid, provider: routeProvider, angle: routeAngle, sequence } = useLocalSearchParams<{ uuid: string; provider?: string; angle?: string; sequence?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -149,18 +149,28 @@ export default function ClimbView() {
   const logbook = useData((d) => d.logbook);
   const settings = useStore((s) => s.settings);
 
-  const [current, setCurrent] = useState(uuid.toUpperCase());
-  // The run of climbs to page through: a circuit, workout or search the climb was opened from, else the filtered list.
-  const seq = useSequence((q) => q.ids);
-  const seqLabel = useSequence((q) => q.label);
-  const seqProviders = useSequence((q) => q.providers);
+  const entryId = uuid.toUpperCase();
+  const [current, setCurrent] = useState(entryId);
+  // Keep the opening order when logging a send changes which climbs pass the list filter.
+  const [{ ids: seq, label: seqLabel, providers: seqProviders }] = useState(() => sequenceFor(sequence));
+  const inSeq = seq?.includes(entryId) ?? false;
+  const onOpenBoard = !routeProvider || routeProvider === board?.spec.provider;
+  const [browseIds, setBrowseIds] = useState(() =>
+    !inSeq && onOpenBoard && list.some((climb) => climb.uuid === entryId) ? list.map((climb) => climb.uuid) : null,
+  );
+  useEffect(() => {
+    if (!inSeq && !browseIds && onOpenBoard && list.some((climb) => climb.uuid === entryId)) {
+      setBrowseIds(list.map((climb) => climb.uuid));
+    }
+  }, [browseIds, entryId, inSeq, list, onOpenBoard]);
   // The climb's own provider (it may be on another brand than the open board): its database, account and layouts apply here.
   useProviderContext(seqProviders[current] ?? routeProvider);
   const climb = useClimb(current, boardData?.climbs);
-  const inSeq = !!seq && seq.includes(current);
-  const index = useMemo(() => (inSeq ? seq!.indexOf(current) : list.findIndex((x) => x.uuid === current)), [inSeq, seq, list, current]);
-  const count = inSeq ? seq!.length : list.length;
-  const idAt = (i: number): string | undefined => (inSeq ? seq![i] : list[i]?.uuid);
+  const run = inSeq ? seq : browseIds;
+  const ids = useMemo(() => run ?? [entryId], [run, entryId]);
+  const index = run?.indexOf(current) ?? -1;
+  const count = run?.length ?? 0;
+  const idAt = (i: number): string | undefined => run?.[i];
   // Holes and board shape come from the climb's own layout when it isn't on the open board (e.g. from a circuit).
   const geo = useGeometry(climb || undefined);
   const spec = geo?.spec;
@@ -246,8 +256,6 @@ export default function ClimbView() {
   const pager = useRef<FlatList<string>>(null);
   const pagerIndex = useRef(-1);
   const lastTick = useRef(-1);
-  const known = index >= 0;
-  const ids = useMemo(() => (known ? (inSeq ? seq! : list.map((x) => x.uuid)) : [current]), [known, inSeq, seq, list, known ? "" : current]); // eslint-disable-line react-hooks/exhaustive-deps
   const climbsById = useMemo(() => new Map((boardData?.climbs ?? []).map((x) => [x.uuid, x] as const)), [boardData?.climbs]);
   const statFor = (id: string): AngleStat | undefined => (viewAngle === board?.angle ? stats?.get(id) : undefined);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
@@ -359,6 +367,7 @@ export default function ClimbView() {
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         <View accessible={false} accessibilityActions={[{ name: "increment", label: "Next climb" }, { name: "decrement", label: "Previous climb" }]} onAccessibilityAction={(e) => go(e.nativeEvent.actionName === "increment" ? 1 : -1)}>
           <FlatList
+            key={run ? "sequence" : "single"}
             ref={pager}
             horizontal
             pagingEnabled

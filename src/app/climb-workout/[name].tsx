@@ -121,7 +121,7 @@ export default function ClimbWorkout() {
             return (
               <View>
                 {header && item.section ? <Text v="section" style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 }}>{item.section}</Text> : null}
-                <Pressable accessibilityRole="button" disabled={!climb} onPress={() => { setSequence(result.map((x) => x.uuid).filter((u) => climbs.has(u)), `${template?.title ?? "Workout"}`); router.push({ pathname: "/climb/[uuid]", params: { uuid: item.uuid } }); }}
+                <Pressable accessibilityRole="button" disabled={!climb} onPress={() => { const sequence = setSequence(result.map((x) => x.uuid).filter((u) => climbs.has(u)), `${template?.title ?? "Workout"}`); router.push({ pathname: "/climb/[uuid]", params: { uuid: item.uuid, sequence } }); }}
                   style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, minHeight: 60, borderBottomWidth: 1, borderBottomColor: c.divider }}>
                   <Text v="numeral" style={{ width: 32, fontSize: 20, color: c.muted }}>{index + 1}</Text>
                   {climb ? <ClimbThumb climb={climb} size={48} /> : <View style={{ width: 48, height: 48 }} />}

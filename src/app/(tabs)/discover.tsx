@@ -127,7 +127,7 @@ export default function Discover() {
                 const d = difficultyOf(stats?.get(cl.uuid));
                 const label = d != null ? grades.label(d, display, isRoute(cl)) : null;
                 return (
-                  <Row key={cl.uuid} onPress={() => { setSequence(localHits.map((x) => x.uuid), "Search results"); router.push({ pathname: "/climb/[uuid]", params: { uuid: cl.uuid } }); }} title={cl.name} subtitle={`Set by ${cl.setter}`}
+                  <Row key={cl.uuid} onPress={() => { const sequence = setSequence(localHits.map((x) => x.uuid), "Search results"); router.push({ pathname: "/climb/[uuid]", params: { uuid: cl.uuid, sequence } }); }} title={cl.name} subtitle={`Set by ${cl.setter}`}
                     right={label && d != null ? <GradeChip band={grades.band(d)} label={label.primary} /> : undefined} />
                 );
               })}
@@ -159,8 +159,8 @@ export default function Discover() {
                     done={done.get(doneKey(it.provider, it.climb.uuid, geo.angle))} display={display} shapes={settings.shapes} highContrast={settings.highContrast}
                     note={showBoardName ? it.boardName : undefined}
                     onPress={() => {
-                      setSequence(suggested.map((x) => makeRef(x.provider, x.climb.uuid)), "Suggested");
-                      router.push({ pathname: "/climb/[uuid]", params: { uuid: it.climb.uuid, provider: it.provider, angle: String(geo.angle) } });
+                      const sequence = setSequence(suggested.map((x) => makeRef(x.provider, x.climb.uuid)), "Suggested");
+                      router.push({ pathname: "/climb/[uuid]", params: { uuid: it.climb.uuid, provider: it.provider, angle: String(geo.angle), sequence } });
                     }} />
                 );
               })}
